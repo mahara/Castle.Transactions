@@ -22,7 +22,7 @@ namespace Castle.Facilities.AutoTx.Tests
     public class GenericService<T>
     {
         [Transaction]
-        public virtual void Bar<K>()
+        public virtual void Bar<TM>()
         {
         }
 
@@ -38,7 +38,7 @@ namespace Castle.Facilities.AutoTx.Tests
         }
 
         [Transaction]
-        public virtual void Throw<K>()
+        public virtual void Throw<TM>()
         {
             throw new Exception(typeof(T).FullName);
         }

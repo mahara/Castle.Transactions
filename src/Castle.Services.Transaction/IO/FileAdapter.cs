@@ -14,6 +14,7 @@
 // limitations under the License.
 #endregion
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 using Castle.Services.Transaction.Utilities;
@@ -21,11 +22,11 @@ using Castle.Services.Transaction.Utilities;
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// Adapter class for the file transactions which implement the same interface.
+    ///     Adapter class for the file transactions which implement the same interface.
     /// </summary>
     /// <remarks>
-    /// This adapter chooses intelligently whether there's an ambient transaction,
-    /// and if there is, joins it.
+    ///     This adapter chooses intelligently whether there's an ambient transaction,
+    ///     and if there is, joins it.
     /// </remarks>
     public sealed class FileAdapter : TransactionAdapterBase, IFileAdapter
     {
@@ -48,7 +49,7 @@ namespace Castle.Services.Transaction.IO
             }
         }
 
-        public FileStream Create(string? filePath)
+        public FileStream Create(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -65,7 +66,7 @@ namespace Castle.Services.Transaction.IO
             return File.Create(filePath);
         }
 
-        public void Delete(string? filePath)
+        public void Delete(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -84,7 +85,7 @@ namespace Castle.Services.Transaction.IO
             File.Delete(filePath);
         }
 
-        public void Move(string? filePath, string? newFilePath)
+        public void Move(string filePath, string newFilePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -109,11 +110,11 @@ namespace Castle.Services.Transaction.IO
             File.Move(filePath, newFilePath);
         }
 
-        public bool Exists(string? filePath)
+        public bool Exists([NotNullWhen(true)] string? filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
-                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+                return false;
             }
 
             AssertAllowed(filePath);
@@ -126,7 +127,7 @@ namespace Castle.Services.Transaction.IO
             return File.Exists(filePath);
         }
 
-        public FileStream Open(string? filePath, FileMode fileMode)
+        public FileStream Open(string filePath, FileMode fileMode)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -143,7 +144,7 @@ namespace Castle.Services.Transaction.IO
             return File.Open(filePath, fileMode);
         }
 
-        public int WriteStream(string? toFilePath, Stream? fromStream)
+        public int WriteStream(string toFilePath, Stream fromStream)
         {
             if (toFilePath.IsNullOrEmpty())
             {
@@ -177,7 +178,7 @@ namespace Castle.Services.Transaction.IO
             return offset;
         }
 
-        public string ReadAllText(string? filePath)
+        public string ReadAllText(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -187,7 +188,7 @@ namespace Castle.Services.Transaction.IO
             return ReadAllText(filePath, Encoding.UTF8);
         }
 
-        public string ReadAllText(string? filePath, Encoding? encoding)
+        public string ReadAllText(string filePath, Encoding encoding)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -214,7 +215,7 @@ namespace Castle.Services.Transaction.IO
 
         }
 
-        public void WriteAllText(string? filePath, string? contents)
+        public void WriteAllText(string filePath, string contents)
         {
             if (filePath.IsNullOrEmpty())
             {

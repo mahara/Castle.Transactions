@@ -22,7 +22,7 @@ using Castle.Services.Transaction.Utilities;
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// Adapter base class for the directory and file adapters.
+    ///     Adapter base class for the directory and file adapters.
     /// </summary>
     public abstract class TransactionAdapterBase
     {
@@ -47,12 +47,12 @@ namespace Castle.Services.Transaction.IO
         public ILogger Logger { get; set; } = NullLogger.Instance;
 
         /// <summary>
-        /// Gets the transaction manager if there is one, or sets it.
+        ///     Gets the transaction manager if there is one, or sets it.
         /// </summary>
         public ITransactionManager? TransactionManager { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating whether to use transactions.
+        ///     Gets or sets a value indicating whether to use transactions.
         /// </summary>
         public bool UseTransactions { get; set; } = true;
 
@@ -108,17 +108,20 @@ namespace Castle.Services.Transaction.IO
 
             var tentativePath = PathInfo.Parse(path);
 
-            // If the given non-root is empty, we are looking at a relative path.
+            // If the given root is empty, only treat plain relative paths as allowed;
+            // reject unmatched backslash-prefixed paths (e.g. \\.\dev0, \\?\UNC\, \\server.domain.local\share)
+            // and drive-relative paths (e.g. C:/temp/file.txt, C:file.txt).
             if (tentativePath.Root.IsNullOrEmpty())
             {
-                return true;
+                return !path.StartsWith('\\', StringComparison.Ordinal) &&
+                       tentativePath.RelativeDrive.IsNullOrEmpty();
             }
 
-            var specifiedPath = PathInfo.Parse(_specifiedDirectory);
+            var specifiedPath = PathInfo.Parse(_specifiedDirectory!);
 
             // They must be on the same drive.
             if (!tentativePath.DriveLetter.IsNullOrEmpty() &&
-                specifiedPath.DriveLetter != tentativePath.DriveLetter)
+                !string.Equals(specifiedPath.DriveLetter, tentativePath.DriveLetter, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }

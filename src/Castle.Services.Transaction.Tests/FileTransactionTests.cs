@@ -327,6 +327,30 @@ namespace Castle.Services.Transaction.Tests
                         "And so should the file in the directory.");
         }
 
+        [Test]
+#pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
+        [TestCase(null)]
+        [TestCase("")]
+#pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
+        public void DirectoryExists_NullOrEmptyPath_ReturnsFalse(string? path)
+        {
+            using var txF = new FileTransaction();
+
+            Assert.That(((IDirectoryAdapter) txF).Exists(path), Is.False);
+        }
+
+        [Test]
+#pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
+        [TestCase(null)]
+        [TestCase("")]
+#pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
+        public void FileExists_NullOrEmptyFilePath_ReturnsFalse(string? filePath)
+        {
+            using var txF = new FileTransaction();
+
+            Assert.That(((IFileAdapter) txF).Exists(filePath), Is.False);
+        }
+
         #endregion
 
         #region Ignored Tests

@@ -34,7 +34,7 @@ namespace Castle.Facilities.AutoTx
         private const string TransactionModeAttribute = "transactionMode";
         private const string IsolationLevelAttribute = "isolationLevel";
 
-        private static readonly BindingFlags BindingFlags =
+        private const BindingFlags BindingFlags =
             BindingFlags.Instance |
             BindingFlags.Public |
             BindingFlags.NonPublic |

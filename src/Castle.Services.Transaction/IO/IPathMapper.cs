@@ -17,22 +17,22 @@
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// An interface for the path mapping functionality.
+    ///     An interface for the path mapping functionality.
     /// </summary>
     public interface IPathMapper
     {
         /// <summary>
-        /// Gets the absolute (physical) path that corresponds to
-        /// the specified a relative (virtual) path.
-        /// For example:
-        /// "~/plugins" or "plugins/integrated" or "C:\a\b\c.txt" or "\\?\C:\a\b"
-        /// would all be valid mapped paths.
+        ///     Gets the absolute (physical) path that corresponds to
+        ///     the specified relative (virtual) path.
+        ///     For example:
+        ///     "~/plugins" or "plugins/integrated" or "C:\a\b\c.txt" or "\\?\C:\a\b"
+        ///     would all be valid mapped paths.
         /// </summary>
         /// <param name="path">The relative (virtual) path.</param>
         /// <returns>An absolute (physical) path.</returns>
         /// <remarks>
-        /// REFERENCES:
-        /// -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.web.httpserverutility.mappath" />
+        ///     REFERENCES:
+        ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.web.httpserverutility.mappath" />
         /// </remarks>
         string MapPath(string path);
     }

@@ -21,7 +21,7 @@ namespace Castle.Services.Transaction.IO
 {
     /// <summary>
     ///     Parses Windows, UNC, device, and relative path components independently of host-OS path rules.
-    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string?)" />.
+    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string)" />.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -37,8 +37,9 @@ namespace Castle.Services.Transaction.IO
     public record struct PathInfo
     {
         private const string RegexPattern = @"
+            \A
             (?<root>
-                (?<UNC_prefix>\\\\\?\\(?<UNC_literal>UNC\\)?)?
+                (?<UNC_prefix>\\\\\?\\(?>(?<UNC_literal>UNC\\)?))?
                 (?<options>
                     (?:
                         (?<drive>(?<drive_letter>[A-Z]{1,3}):)\\
@@ -65,14 +66,15 @@ namespace Castle.Services.Transaction.IO
                     |
                     /
                     |
-                    \\ # Current drive alone.
+                    \\(?!\\) # Current drive alone.
                 )
             )?
             (?<nonrootpath>
-                (?!\\)
+                (?(root)(?!\\))
                 (?<relative_drive>\w{1,3}:)?
                 (?<directory_file>.+)
-            )?";
+            )?
+            \z";
 
 #if NET7_0_OR_GREATER
 #pragma warning disable SYSLIB1045 // Convert to 'GeneratedRegexAttribute'.
@@ -81,8 +83,7 @@ namespace Castle.Services.Transaction.IO
             new(RegexPattern,
                 RegexOptions.Compiled |
                 RegexOptions.IgnoreCase |
-                RegexOptions.IgnorePatternWhitespace |
-                RegexOptions.Multiline);
+                RegexOptions.IgnorePatternWhitespace);
 #if NET7_0_OR_GREATER
 #pragma warning restore SYSLIB1045 // Convert to 'GeneratedRegexAttribute'.
 #endif
@@ -93,7 +94,7 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path string to parse.</param>
         /// <returns>A parsed <see cref="PathInfo" /> instance with non-null string properties.</returns>
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
-        public static PathInfo Parse(string? path)
+        public static PathInfo Parse(string path)
         {
 #if NET8_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(path);
@@ -104,11 +105,12 @@ namespace Castle.Services.Transaction.IO
             }
 #endif
 
-            var matches = _regex.Matches(path);
+            var match = _regex.Match(path);
 
             string Match(string groupName)
             {
-                return GetMatch(matches, groupName);
+                var matchGroup = match.Groups[groupName];
+                return matchGroup.Success ? matchGroup.Value : string.Empty;
             }
 
             // This might be possible to improve using raw indices (integers) instead.
@@ -130,22 +132,6 @@ namespace Castle.Services.Transaction.IO
                 Match("nonrootpath"),
                 Match("relative_drive"),
                 Match("directory_file"));
-        }
-
-        private static string GetMatch(MatchCollection matches, string groupName)
-        {
-            var matchesCount = matches.Count;
-
-            for (var index = 0; index < matchesCount; index++)
-            {
-                var matchGroup = matches[index].Groups[groupName];
-                if (matchGroup.Success)
-                {
-                    return matchGroup.Value;
-                }
-            }
-
-            return string.Empty;
         }
 
         private PathInfo(string root,
@@ -198,7 +184,7 @@ namespace Castle.Services.Transaction.IO
         public string Root { get; }
 
         /// <summary>
-        ///     Gets the <c>\\?\</c> extended path prefix if present;
+        ///     Gets the <c>\\?\</c> (or <c>\\?\UNC\</c>) extended path prefix if present;
         ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string UNCPrefix { get; }
@@ -240,7 +226,7 @@ namespace Castle.Services.Transaction.IO
         public string IPv4 { get; }
 
         /// <summary>
-        ///     Gets the bracketed IPv6 host address if any;
+        ///     Gets the IPv6 host address (without surrounding brackets) if any;
         ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string IPv6 { get; }
@@ -277,9 +263,12 @@ namespace Castle.Services.Transaction.IO
         public string DeviceGuid { get; }
 
         /// <summary>
-        ///     Gets a the part of the path that starts when the root ends.
+        ///     Gets the part of the path that starts when the root ends.
         ///     The root in turn is any UNC-prefix plus device, drive, server or IP-prefix.
-        ///     This string may not start with either '\' or '/'.
+        ///     When <see cref="Root" /> is non-empty, this string does not start with <c>'\\'</c>,
+        ///     though it may start with <c>'/'</c> (for example, <c>//a</c>).
+        ///     When <see cref="Root" /> is empty, it may start with <c>'\\'</c> for unmatched paths
+        ///     (for example, <c>\\server.domain.local\share\file.txt</c>).
         /// </summary>
         public string NonRootPath { get; }
 
@@ -304,14 +293,9 @@ namespace Castle.Services.Transaction.IO
         {
             get
             {
-                if (Device != string.Empty)
+                if (Drive != string.Empty)
                 {
-                    return PathType.Device;
-                }
-
-                if (ServerName != string.Empty)
-                {
-                    return PathType.Server;
+                    return PathType.Drive;
                 }
 
                 if (IPv4 != string.Empty)
@@ -324,9 +308,14 @@ namespace Castle.Services.Transaction.IO
                     return PathType.IPv6;
                 }
 
-                if (Drive != string.Empty)
+                if (ServerName != string.Empty)
                 {
-                    return PathType.Drive;
+                    return PathType.Server;
+                }
+
+                if (Device != string.Empty)
+                {
+                    return PathType.Device;
                 }
 
                 return PathType.Relative;
@@ -344,7 +333,7 @@ namespace Castle.Services.Transaction.IO
         /// <param name="child">The path info to verify.</param>
         /// <returns>Whether it is true that the current path info is a parent of child.</returns>
         /// <exception cref="NotSupportedException">If this instance of path info and child aren't rooted.</exception>
-        /// <exception cref="InvalidOperationException">If <see cref="Type" /> evaluates to <see cref="PathType.Relative" /> for a non-empty <see cref="Root" />.</exception>
+        /// <exception cref="InvalidOperationException">If <see cref="Type" /> evaluates to <see cref="PathType.Relative" /> for a non-empty <see cref="Root" /> that is not a slash-only option (<c>'/'</c> or <c>'\\'</c>).</exception>
         /// <remarks>
         ///     Evaluates parent/child boundaries using both <c>'\\'</c> and <c>'/'</c> with ordinal case-insensitive comparison,
         ///     differing from host-OS <see cref="System.IO.Path" /> rules.
@@ -359,16 +348,29 @@ namespace Castle.Services.Transaction.IO
             var parentDirectory = DirectoryAndFile.TrimEnd('\\', '/');
             var childDirectory = child.DirectoryAndFile.TrimEnd('\\', '/');
 
-            var isParentMatch = parentDirectory.Length > 0 &&
-                                (childDirectory.Equals(parentDirectory, StringComparison.OrdinalIgnoreCase) ||
-                                 childDirectory.StartsWith(parentDirectory + "\\", StringComparison.OrdinalIgnoreCase) ||
-                                 childDirectory.StartsWith(parentDirectory + "/", StringComparison.OrdinalIgnoreCase));
+            var isParentMatch = parentDirectory.Length == 0 ||
+                                childDirectory.Equals(parentDirectory, StringComparison.OrdinalIgnoreCase) ||
+                                childDirectory.StartsWith(parentDirectory + "\\", StringComparison.OrdinalIgnoreCase) ||
+                                childDirectory.StartsWith(parentDirectory + "/", StringComparison.OrdinalIgnoreCase);
 
             switch (Type)
             {
-                case PathType.Device:
-                    isParentMatch &= string.Equals(child.DeviceName, DeviceName, StringComparison.OrdinalIgnoreCase);
-                    isParentMatch &= string.Equals(child.DeviceGuid, DeviceGuid, StringComparison.OrdinalIgnoreCase);
+                case PathType.Drive:
+                    isParentMatch &= string.Equals(child.DriveLetter, DriveLetter, StringComparison.OrdinalIgnoreCase);
+
+                    break;
+
+                case PathType.IPv4:
+                    isParentMatch = isParentMatch &&
+                                    child.IPv4 != string.Empty &&
+                                    IPAddress.Parse(child.IPv4).Equals(IPAddress.Parse(IPv4));
+
+                    break;
+
+                case PathType.IPv6:
+                    isParentMatch = isParentMatch &&
+                                    child.IPv6 != string.Empty &&
+                                    IPAddress.Parse(child.IPv6).Equals(IPAddress.Parse(IPv6));
 
                     break;
 
@@ -377,22 +379,22 @@ namespace Castle.Services.Transaction.IO
 
                     break;
 
-                case PathType.IPv4:
-                    isParentMatch &= IPAddress.Parse(child.IPv4).Equals(IPAddress.Parse(IPv4));
-
-                    break;
-
-                case PathType.IPv6:
-                    isParentMatch &= IPAddress.Parse(child.IPv6).Equals(IPAddress.Parse(IPv6));
-
-                    break;
-
-                case PathType.Drive:
-                    isParentMatch &= string.Equals(child.DriveLetter, DriveLetter, StringComparison.OrdinalIgnoreCase);
+                case PathType.Device:
+                    isParentMatch &= string.Equals(child.DeviceName, DeviceName, StringComparison.OrdinalIgnoreCase);
+                    isParentMatch &= string.Equals(child.DeviceGuid, DeviceGuid, StringComparison.OrdinalIgnoreCase);
 
                     break;
 
                 case PathType.Relative:
+                    if (Options is "/" or "\\")
+                    {
+                        isParentMatch = isParentMatch &&
+                                        child.Type == PathType.Relative &&
+                                        child.Options == Options;
+
+                        break;
+                    }
+
                     throw new InvalidOperationException("Since root isn't empty, we should never get relative paths.");
             }
 

@@ -44,14 +44,14 @@
 
 
     PATH TERMINOLOGY
-    - Path            = Full filesystem path (base concept for FolderPath and FilePath).
-    - Folder          = Folder/Directory object.
-    - FolderName      = Folder name, without parent folder path.
-    - FolderPath      = Full path of a folder, normally ending with a directory separator.
-    - File            = File object.
-    - FileName        = File name (including extension, if any), without folder path.
-    - FilePath        = Full path of a file, including file name.
-    - FileFolderPath  = Specialized FolderPath associated with a specific file (derived from its FilePath).
+    - Path              = Full filesystem path (base concept for FolderPath and FilePath).
+    - Folder            = Folder/Directory object.
+    - FolderName        = Folder name, without parent folder path.
+    - FolderPath        = Full path of a folder, normally ending with a folder/directory separator.
+    - File              = File object.
+    - FileName          = File name (including extension, if any), without folder path.
+    - FilePath          = Full path of a file, including file name.
+    - FileFolderPath    = Specialized FolderPath associated with a specific file (derived from its FilePath).
 
     MSBuild/.NET SDK/NuGet/Visual Studio terminology is not fully consistent.
     Some properties named *Path are semantically folder paths.

@@ -14,19 +14,21 @@
 // limitations under the License.
 #endregion
 
+using System.Diagnostics.CodeAnalysis;
+
 using Castle.Services.Transaction.Utilities;
 
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// Adapter which wraps the functionality in <see cref="File" />
-    /// together with native kernel transactions.
+    ///     Adapter which wraps the functionality in <see cref="Directory" />
+    ///     together with native kernel transactions.
     /// </summary>
     public sealed class DirectoryAdapter : TransactionAdapterBase, IDirectoryAdapter
     {
         private readonly IPathMapper _pathMapper;
 
-        public DirectoryAdapter(IPathMapper? pathMapper,
+        public DirectoryAdapter(IPathMapper pathMapper,
                                 bool constrainToSpecifiedDirectory,
                                 string? specifiedDirectory) :
             base(constrainToSpecifiedDirectory, specifiedDirectory)
@@ -43,7 +45,7 @@ namespace Castle.Services.Transaction.IO
             _pathMapper = pathMapper;
         }
 
-        public bool Create(string? path)
+        public bool Create(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -67,7 +69,7 @@ namespace Castle.Services.Transaction.IO
             return false;
         }
 
-        public void Delete(string? path)
+        public void Delete(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -86,7 +88,7 @@ namespace Castle.Services.Transaction.IO
             Directory.Delete(path);
         }
 
-        public bool Delete(string? path, bool recursively)
+        public bool Delete(string path, bool recursively)
         {
             if (path.IsNullOrEmpty())
             {
@@ -105,7 +107,7 @@ namespace Castle.Services.Transaction.IO
             return true;
         }
 
-        public void Move(string? path, string? newPath)
+        public void Move(string path, string newPath)
         {
             if (path.IsNullOrEmpty())
             {
@@ -130,11 +132,11 @@ namespace Castle.Services.Transaction.IO
             Directory.Move(path, newPath);
         }
 
-        public bool Exists(string? path)
+        public bool Exists([NotNullWhen(true)] string? path)
         {
             if (path.IsNullOrEmpty())
             {
-                throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
+                return false;
             }
 
             AssertAllowed(path);
@@ -147,7 +149,7 @@ namespace Castle.Services.Transaction.IO
             return Directory.Exists(path);
         }
 
-        public string GetFullPath(string? path)
+        public string GetFullPath(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -164,7 +166,7 @@ namespace Castle.Services.Transaction.IO
             return Path.GetFullPath(path);
         }
 
-        public string MapPath(string? path)
+        public string MapPath(string path)
         {
             if (path.IsNullOrEmpty())
             {

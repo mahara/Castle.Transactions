@@ -50,6 +50,18 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+#pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
+        [TestCase(null)]
+        [TestCase("")]
+#pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
+        public void Exists_NullOrEmptyPath_ReturnsFalse(string? path)
+        {
+            var da = new DirectoryAdapter(new PathMapper(), false, null);
+
+            Assert.That(da.Exists(path), Is.False);
+        }
+
+        [Test]
         public void CanGetLocalFile()
         {
             // "C:\Users\xyz\Documents\dev\logibit_cms\scm\trunk\Tests\Henrik.Cms.Tests\TestGlobals.cs";

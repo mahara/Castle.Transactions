@@ -17,28 +17,28 @@
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// An implementation of the <see cref="IPathMapper" /> which seems to be working well with both TestFixtures and online.
-    /// Used by <see cref="IDirectoryAdapter" /> (or any other object wanting the functionality).
+    ///     An implementation of the <see cref="IPathMapper" /> which seems to be working well with both TestFixtures and online.
+    ///     Used by <see cref="IDirectoryAdapter" /> (or any other object wanting the functionality).
     /// </summary>
     public class PathMapper : IPathMapper
     {
         private readonly Func<string, string>? _function;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="PathMapper" /> class.
+        ///     Initializes a new instance of the <see cref="PathMapper" /> class.
         /// </summary>
         public PathMapper()
         {
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="PathMapper" /> class.
+        ///     Initializes a new instance of the <see cref="PathMapper" /> class.
         /// </summary>
         /// <param name="function"></param>
         /// <remarks>
-        /// <paramref name="function" /> may be null.
+        ///     <paramref name="function" /> may be null.
         /// </remarks>
-        public PathMapper(Func<string, string> function)
+        public PathMapper(Func<string, string>? function)
         {
             _function = function;
         }
@@ -62,7 +62,12 @@ namespace Castle.Services.Transaction.IO
                 return AppDomain.CurrentDomain.BaseDirectory;
             }
 
-            if (path[0] == '~')
+            if (Path.IsRooted(path))
+            {
+                return Path.GetFullPath(path);
+            }
+
+            if (path[0] == '~' && (path.Length == 1 || path[1] == Path.DirectorySeparatorChar))
             {
                 path = path[1..];
             }

@@ -26,7 +26,21 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void ConstructorUseTransactions()
         {
-            Assert.That(new FileAdapter().UseTransactions);
+            var fa = new FileAdapter();
+
+            Assert.That(fa.UseTransactions);
+        }
+
+        [Test]
+#pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
+        [TestCase(null)]
+        [TestCase("")]
+#pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
+        public void Exists_NullOrEmptyFilePath_ReturnsFalse(string? filePath)
+        {
+            var fa = new FileAdapter();
+
+            Assert.That(fa.Exists(filePath), Is.False);
         }
     }
 }

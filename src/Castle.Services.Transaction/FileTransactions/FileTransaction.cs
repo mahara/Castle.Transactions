@@ -14,6 +14,7 @@
 // limitations under the License.
 #endregion
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 #if NET
@@ -221,7 +222,7 @@ namespace Castle.Services.Transaction
 
         #region IDirectoryAdapter & IFileAdapter Members
 
-        bool IDirectoryAdapter.Create(string? path)
+        bool IDirectoryAdapter.Create(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -274,7 +275,7 @@ namespace Castle.Services.Transaction
             return false;
         }
 
-        FileStream IFileAdapter.Create(string? filePath)
+        FileStream IFileAdapter.Create(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -286,7 +287,7 @@ namespace Castle.Services.Transaction
             return Open(filePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         }
 
-        void IDirectoryAdapter.Delete(string? path)
+        void IDirectoryAdapter.Delete(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -304,7 +305,7 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IFileAdapter.Delete(string? filePath)
+        void IFileAdapter.Delete(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -322,7 +323,7 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IDirectoryAdapter.Move(string? path, string? newPath)
+        void IDirectoryAdapter.Move(string path, string newPath)
         {
             if (path.IsNullOrEmpty())
             {
@@ -364,7 +365,7 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IFileAdapter.Move(string? filePath, string? newFilePath)
+        void IFileAdapter.Move(string filePath, string newFilePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -406,11 +407,11 @@ namespace Castle.Services.Transaction
             }
         }
 
-        bool IDirectoryAdapter.Exists(string? path)
+        bool IDirectoryAdapter.Exists([NotNullWhen(true)] string? path)
         {
             if (path.IsNullOrEmpty())
             {
-                throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
+                return false;
             }
 
             AssertState(TransactionStatus.Active);
@@ -422,11 +423,11 @@ namespace Castle.Services.Transaction
             return !handle.IsInvalid && (findData.dwFileAttributes & (uint) FileAttributes.Directory) != 0;
         }
 
-        bool IFileAdapter.Exists(string? filePath)
+        bool IFileAdapter.Exists([NotNullWhen(true)] string? filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
-                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+                return false;
             }
 
             AssertState(TransactionStatus.Active);
@@ -436,7 +437,7 @@ namespace Castle.Services.Transaction
             return !handle.IsInvalid && (findData.dwFileAttributes & (uint) FileAttributes.Directory) == 0;
         }
 
-        string IDirectoryAdapter.GetFullPath(string? path)
+        string IDirectoryAdapter.GetFullPath(string path)
         {
             if (path.IsNullOrEmpty())
             {
@@ -448,7 +449,7 @@ namespace Castle.Services.Transaction
             return GetFullPathNameTransacted(path);
         }
 
-        string IDirectoryAdapter.MapPath(string? path)
+        string IDirectoryAdapter.MapPath(string path)
         {
             throw new NotSupportedException($"Use the '{nameof(DirectoryAdapter)}.{nameof(DirectoryAdapter.MapPath)}' instead.");
         }
@@ -457,7 +458,7 @@ namespace Castle.Services.Transaction
 
         #region IDirectoryAdapter Members
 
-        bool IDirectoryAdapter.Delete(string? path, bool recursively)
+        bool IDirectoryAdapter.Delete(string path, bool recursively)
         {
             if (path.IsNullOrEmpty())
             {
@@ -475,7 +476,7 @@ namespace Castle.Services.Transaction
 
         #region IFileAdapter Members
 
-        public FileStream Open(string? filePath, FileMode fileMode)
+        public FileStream Open(string filePath, FileMode fileMode)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -488,12 +489,12 @@ namespace Castle.Services.Transaction
         /// <summary>
         ///     DO NOT USE: Implemented in the file adapter: <see cref="FileAdapter" />.
         /// </summary>
-        int IFileAdapter.WriteStream(string? toFilePath, Stream? fromStream)
+        int IFileAdapter.WriteStream(string toFilePath, Stream fromStream)
         {
             throw new NotSupportedException($"Use the '{nameof(FileAdapter)}.{nameof(FileAdapter.WriteStream)}' instead.");
         }
 
-        public string ReadAllText(string? filePath)
+        public string ReadAllText(string filePath)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -507,7 +508,7 @@ namespace Castle.Services.Transaction
             return reader.ReadToEnd();
         }
 
-        public string ReadAllText(string? filePath, Encoding? encoding)
+        public string ReadAllText(string filePath, Encoding encoding)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -537,7 +538,7 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="filePath">The path to write to.</param>
         /// <param name="contents">The contents of the file after writing to it.</param>
-        public void WriteAllText(string? filePath, string? contents)
+        public void WriteAllText(string filePath, string contents)
         {
             if (filePath.IsNullOrEmpty())
             {
@@ -585,8 +586,14 @@ namespace Castle.Services.Transaction
         /// <returns>A <see cref="SafeTransactionHandle" /> wrapping the created transaction handle.</returns>
         private static SafeTransactionHandle CreateTransaction(string description)
         {
-            return new SafeTransactionHandle(
-                CreateTransaction(IntPtr.Zero, IntPtr.Zero, 0, 0, 0, 0, description));
+            var handle = CreateTransaction(IntPtr.Zero,
+                                           IntPtr.Zero,
+                                           0,
+                                           0,
+                                           0,
+                                           0,
+                                           description);
+            return new SafeTransactionHandle(handle);
         }
 
         /// <summary>
@@ -619,14 +626,13 @@ namespace Castle.Services.Transaction
 
         retry:
             var pointer = IntPtr.Zero;
-            var handle = GetFullPathNameTransactedW(
-                path,
-                buffer.Length,
-                buffer,
-                ref pointer, // Here we can check if it's a file or not.
-                _transactionHandle!);
+            var length = GetFullPathNameTransactedW(path,
+                                                    buffer.Length,
+                                                    buffer,
+                                                    ref pointer, // Here we can check if it's a file or not.
+                                                    _transactionHandle!);
 
-            if (handle == 0) // Failure.
+            if (length == 0) // Failure.
             {
                 throw new TransactionException(
                     $"Unable to get full path for '{path}' (Transaction '{Name}'). " +
@@ -634,14 +640,14 @@ namespace Castle.Services.Transaction
                     GetLastException());
             }
 
-            if (handle > buffer.Length)
+            if (length > buffer.Length)
             {
-                buffer = new char[handle]; // Update capacity.
+                buffer = new char[length]; // Update capacity.
 
                 goto retry; // Handle edge case if the path.Length is greater than BufferSize.
             }
 
-            return new string(buffer, 0, handle);
+            return new string(buffer, 0, length);
         }
 
         /// <summary>
@@ -685,18 +691,18 @@ namespace Castle.Services.Transaction
         private FileStream Open(string filePath, FileMode fileMode, FileAccess fileAccess, FileShare fileShare)
         {
             //  TODO:   Support System.IO.FileOptions which is the dwFlagsAndAttributes parameter.
-            var fileHandle = CreateFileTransactedW(filePath,
-                                                   TranslateFileAccess(fileAccess),
-                                                   TranslateFileShare(fileShare),
-                                                   IntPtr.Zero,
-                                                   TranslateFileMode(fileMode),
-                                                   0,
-                                                   IntPtr.Zero,
-                                                   _transactionHandle!,
-                                                   IntPtr.Zero,
-                                                   IntPtr.Zero);
+            var handle = CreateFileTransactedW(filePath,
+                                               TranslateFileAccess(fileAccess),
+                                               TranslateFileShare(fileShare),
+                                               IntPtr.Zero,
+                                               TranslateFileMode(fileMode),
+                                               0,
+                                               IntPtr.Zero,
+                                               _transactionHandle!,
+                                               IntPtr.Zero,
+                                               IntPtr.Zero);
 
-            if (fileHandle.IsInvalid)
+            if (handle.IsInvalid)
             {
                 var errorCode = Marshal.GetLastWin32Error();
                 var baseMessage = $"Unable to open a file descriptor to '{filePath}' (Transaction '{Name}'). ";
@@ -715,7 +721,7 @@ namespace Castle.Services.Transaction
                     GetLastException(errorCode));
             }
 
-            var fileStream = new FileStream(fileHandle, fileAccess);
+            var fileStream = new FileStream(handle, fileAccess);
 
             if (fileMode == FileMode.Append)
             {
@@ -1671,7 +1677,7 @@ namespace Castle.Services.Transaction
         /// </remarks>
 #if NET7_0_OR_GREATER
         [LibraryImport("kernel32.dll", EntryPoint = "FindFirstFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
-        private static partial IntPtr FindFirstFileTransactedW_Native(
+        private static partial SafeFindHandle FindFirstFileTransactedW(
             string lpFileName,
             FINDEX_INFO_LEVELS fInfoLevelId,
             out WIN32_FIND_DATAW lpFindFileData,
@@ -1679,27 +1685,6 @@ namespace Castle.Services.Transaction
             IntPtr lpSearchFilter,
             uint dwAdditionalFlags,
             SafeTransactionHandle hTransaction);
-
-        private static SafeFindHandle FindFirstFileTransactedW(
-            string lpFileName,
-            FINDEX_INFO_LEVELS fInfoLevelId,
-            out WIN32_FIND_DATAW lpFindFileData,
-            FINDEX_SEARCH_OPS fSearchOp,
-            IntPtr lpSearchFilter,
-            uint dwAdditionalFlags,
-            SafeTransactionHandle hTransaction)
-        {
-            var rawHandle = FindFirstFileTransactedW_Native(
-                lpFileName,
-                fInfoLevelId,
-                out lpFindFileData,
-                fSearchOp,
-                lpSearchFilter,
-                dwAdditionalFlags,
-                hTransaction);
-
-            return new SafeFindHandle(rawHandle, ownsHandle: true);
-        }
 #else
         [DllImport("kernel32.dll", EntryPoint = "FindFirstFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFindHandle FindFirstFileTransactedW(
@@ -1854,7 +1839,7 @@ namespace Castle.Services.Transaction
         /// </remarks>
 #if NET7_0_OR_GREATER
         [LibraryImport("kernel32.dll", EntryPoint = "CreateFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
-        private static partial IntPtr CreateFileTransactedW_Native(
+        private static partial SafeFileHandle CreateFileTransactedW(
             string lpFileName,
             NativeFileAccess dwDesiredAccess,
             NativeFileShare dwShareMode,
@@ -1865,33 +1850,6 @@ namespace Castle.Services.Transaction
             SafeTransactionHandle hTransaction,
             IntPtr pusMiniVersion,
             IntPtr pExtendedParameter);
-
-        private static SafeFileHandle CreateFileTransactedW(
-            string lpFileName,
-            NativeFileAccess dwDesiredAccess,
-            NativeFileShare dwShareMode,
-            IntPtr lpSecurityAttributes,
-            NativeFileMode dwCreationDisposition,
-            uint dwFlagsAndAttributes,
-            IntPtr hTemplateFile,
-            SafeTransactionHandle hTransaction,
-            IntPtr pusMiniVersion,
-            IntPtr pExtendedParameter)
-        {
-            var rawHandle = CreateFileTransactedW_Native(
-                lpFileName,
-                dwDesiredAccess,
-                dwShareMode,
-                lpSecurityAttributes,
-                dwCreationDisposition,
-                dwFlagsAndAttributes,
-                hTemplateFile,
-                hTransaction,
-                pusMiniVersion,
-                pExtendedParameter);
-
-            return new SafeFileHandle(rawHandle, ownsHandle: true);
-        }
 #else
         [DllImport("kernel32.dll", EntryPoint = "CreateFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFileHandle CreateFileTransactedW(
@@ -1951,7 +1909,7 @@ namespace Castle.Services.Transaction
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool MoveFileTransactedW(
             string lpExistingFileName,
-            string lpNewFileName,
+            string? lpNewFileName,
             IntPtr lpProgressRoutine,
             IntPtr lpData,
             MoveFileFlags dwFlags,
@@ -1961,7 +1919,7 @@ namespace Castle.Services.Transaction
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool MoveFileTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpExistingFileName,
-            [In, MarshalAs(UnmanagedType.LPWStr)] string lpNewFileName,
+            [In, MarshalAs(UnmanagedType.LPWStr)] string? lpNewFileName,
             [In] IntPtr lpProgressRoutine,
             [In] IntPtr lpData,
             [In] MoveFileFlags dwFlags,
