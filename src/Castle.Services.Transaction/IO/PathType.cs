@@ -18,11 +18,11 @@ namespace Castle.Services.Transaction.IO
 {
     public enum PathType
     {
-        Device,
-        Server,
+        Drive,
         IPv4,
         IPv6,
-        Drive,
+        Server,
+        Device,
         Relative
     }
 }

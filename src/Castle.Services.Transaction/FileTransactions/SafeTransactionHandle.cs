@@ -23,32 +23,33 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Castle.Services.Transaction
 {
-    ///<summary>
-    /// A safe file handle on the transaction resource.
-    ///</summary>
-
+    /// <summary>
+    ///     Represents a wrapper for a Kernel Transaction Manager (KTM) transaction handle.
+    /// </summary>
     [SecurityPermission(SecurityAction.InheritanceDemand, UnmanagedCode = true)]
     [SecurityPermission(SecurityAction.Demand, UnmanagedCode = true)]
     public sealed class SafeTransactionHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
         /// <summary>
-        /// Default c'tor
+        ///     Initializes a new instance of the <see cref="SafeTransactionHandle" /> class that owns its handle.
         /// </summary>
-        public SafeTransactionHandle() : base(true)
+        public SafeTransactionHandle() :
+            base(true)
         {
         }
 
-        ///<summary>
-        /// c'tor taking a pointer to a transaction.
-        ///</summary>
-        ///<param name="handle">The transactional handle.</param>
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="SafeTransactionHandle" /> class wrapping an existing transaction handle.
+        /// </summary>
+        /// <param name="transactionHandle">The existing KTM transaction handle.</param>
         [ReliabilityContract(Consistency.WillNotCorruptState, Cer.MayFail)]
-        public SafeTransactionHandle(IntPtr handle)
-            : base(true)
+        public SafeTransactionHandle(IntPtr transactionHandle) :
+            base(true)
         {
-            base.handle = handle;
+            handle = transactionHandle;
         }
 
+        /// <inheritdoc />
         protected override bool ReleaseHandle()
         {
             if (!(IsInvalid || IsClosed))
@@ -59,13 +60,28 @@ namespace Castle.Services.Transaction
             return IsInvalid || IsClosed;
         }
 
-        /* BOOL WINAPI CloseHandle(
-         *      __in  HANDLE hObject
-         * );
-         */
+        /// <summary>
+        ///     Closes an open object handle.
+        /// </summary>
+        /// <param name="hObject">A valid handle to an open object.</param>
+        /// <returns>
+        ///     <see langword="true" /> if the function succeeds; otherwise, <see langword="false" />.
+        /// </returns>
+        /// <remarks>
+        ///     Native signature (<c>handleapi.h</c>):
+        ///     <code>
+        ///         BOOL WINAPI CloseHandle(
+        ///             _In_ _Post_ptr_invalid_ HANDLE hObject
+        ///         );
+        ///     </code>
+        ///
+        ///     <c>SetLastError</c> is intentionally omitted because <see cref="ReleaseHandle" /> does not inspect the error code.
+        ///
+        ///     REFERENCES:
+        ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-closehandle" />
+        /// </remarks>
         [DllImport("kernel32.dll")]
-        //[ReliabilityContract(Consistency.WillNotCorruptState, Cer.MayFail)]
-        //[SuppressUnmanagedCodeSecurity]
-        private static extern bool CloseHandle(IntPtr handle);
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CloseHandle(IntPtr hObject);
     }
 }
