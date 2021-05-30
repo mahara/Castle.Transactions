@@ -21,152 +21,213 @@ using System.Text;
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// Adapter class for the file transactions
-    /// which implement the same interface.
-    ///
-    /// This adapter chooses intelligently whether there's an ambient
-    /// transaction, and if there is, joins it.
+    /// Adapter class for the file transactions which implement the same interface.
     /// </summary>
+    /// <remarks>
+    /// This adapter chooses intelligently whether there's an ambient transaction,
+    /// and if there is, joins it.
+    /// </remarks>
     public sealed class FileAdapter : TransactionAdapterBase, IFileAdapter
     {
-        ///<summary>
-        /// c'tor
-        ///</summary>
-        public FileAdapter() : this(false, null)
+        public FileAdapter() :
+            this(false, null)
         {
         }
 
-        ///<summary>
-        /// c'tor
-        ///</summary>
-        ///<param name="constrainToSpecifiedDir"></param>
-        ///<param name="specifiedDir"></param>
-        public FileAdapter(bool constrainToSpecifiedDir, string specifiedDir) : base(constrainToSpecifiedDir, specifiedDir)
+        public FileAdapter(bool constrainToSpecifiedDirectory,
+                           string specifiedDirectory) :
+            base(constrainToSpecifiedDirectory, specifiedDirectory)
         {
-            if (this.Logger.IsDebugEnabled)
+            if (constrainToSpecifiedDirectory)
             {
-                if (constrainToSpecifiedDir)
-                {
-                    this.Logger.Debug(string.Format("FileAdapter c'tor, constraining to dir: {0}", specifiedDir));
-                }
-                else
-                {
-                    this.Logger.Debug("FileAdapter c'tor, no directory constraint.");
-                }
+                Logger.Debug($"'{nameof(FileAdapter)}' constructor, constraining to directory: '{specifiedDirectory}'.");
+            }
+            else
+            {
+                Logger.Debug($"'{nameof(FileAdapter)}' constructor, no directory constraint.");
             }
         }
 
-        ///<summary>
-        /// Creates a new file from the given path for ReadWrite,
-        /// different depending on whether we're in a transaction or not.
-        ///</summary>
-        ///<param name="path">Path to create file at.</param>
-        ///<returns>A filestream for the path.</returns>
-        public FileStream Create(string path)
+        public FileStream Create(string filePath)
         {
-            AssertAllowed(path);
-#if !MONO
-            if (HasTransaction(out var tx))
+            if (string.IsNullOrEmpty(filePath))
             {
-                return (tx as IFileAdapter).Create(path);
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
-#endif
-            return File.Create(path);
-        }
 
-        ///<summary>
-        /// Returns whether the specified file exists or not.
-        ///</summary>
-        ///<param name="filePath">The file path.</param>
-        ///<returns></returns>
-        public bool Exists(string filePath)
-        {
             AssertAllowed(filePath);
-#if !MONO
+
             if (HasTransaction(out var tx))
             {
-                return (tx as IFileAdapter).Exists(filePath);
+                return ((IFileAdapter) tx).Create(filePath);
             }
-#endif
-            return File.Exists(filePath);
-        }
 
-        public string ReadAllText(string path, Encoding encoding)
-        {
-            AssertAllowed(path);
-#if !MONO
-            if (HasTransaction(out var tx))
-            {
-                return tx.ReadAllText(path, encoding);
-            }
-#endif
-            return File.ReadAllText(path, encoding);
-
-        }
-
-        public void Move(string originalFilePath, string newFilePath)
-        {
-            throw new NotImplementedException();
-        }
-
-        public string ReadAllText(string path)
-        {
-            return ReadAllText(path, Encoding.UTF8);
-        }
-
-        public void WriteAllText(string path, string contents)
-        {
-            AssertAllowed(path);
-#if !MONO
-            if (HasTransaction(out var tx))
-            {
-                tx.WriteAllText(path, contents);
-                return;
-            }
-#endif
-            File.WriteAllText(path, contents);
+            return File.Create(filePath);
         }
 
         public void Delete(string filePath)
         {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
             AssertAllowed(filePath);
-#if !MONO
+
             if (HasTransaction(out var tx))
             {
-                (tx as IFileAdapter).Delete(filePath);
+                ((IFileAdapter) tx).Delete(filePath);
+
                 return;
             }
-#endif
+
             File.Delete(filePath);
         }
 
-        public FileStream Open(string filePath, FileMode mode)
+        public void Move(string filePath, string newFilePath)
         {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            if (string.IsNullOrEmpty(newFilePath))
+            {
+                throw new ArgumentException($"'{nameof(newFilePath)}' cannot be null or empty.", nameof(newFilePath));
+            }
+
             AssertAllowed(filePath);
-#if !MONO
+            AssertAllowed(newFilePath);
+
             if (HasTransaction(out var tx))
             {
-                return tx.Open(filePath, mode);
+                ((IFileAdapter) tx).Move(filePath, newFilePath);
+
+                return;
             }
-#endif
-            return File.Open(filePath, mode);
+
+            File.Move(filePath, newFilePath);
+        }
+
+        public bool Exists(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            AssertAllowed(filePath);
+
+            if (HasTransaction(out var tx))
+            {
+                return ((IFileAdapter) tx).Exists(filePath);
+            }
+
+            return File.Exists(filePath);
+        }
+
+        public FileStream Open(string filePath, FileMode fileMode)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            AssertAllowed(filePath);
+
+            if (HasTransaction(out var tx))
+            {
+                return tx.Open(filePath, fileMode);
+            }
+
+            return File.Open(filePath, fileMode);
         }
 
         public int WriteStream(string toFilePath, Stream fromStream)
         {
+            if (string.IsNullOrEmpty(toFilePath))
+            {
+                throw new ArgumentException($"'{nameof(toFilePath)}' cannot be null or empty.", nameof(toFilePath));
+            }
+
+            if (fromStream is null)
+            {
+                throw new ArgumentNullException(nameof(fromStream));
+            }
+
             var offset = 0;
+
             using (var fs = Create(toFilePath))
             {
-                var buf = new byte[4096];
-                int read;
-                while ((read = fromStream.Read(buf, 0, buf.Length)) != 0)
+                var buffer = new byte[4096];
+
+                int bytesRead;
+                while ((bytesRead = fromStream.Read(buffer, 0, buffer.Length)) != 0)
                 {
-                    fs.Write(buf, 0, read);
-                    offset += read;
+                    fs.Write(buffer, 0, bytesRead);
+
+                    offset += bytesRead;
                 }
             }
 
             return offset;
+        }
+
+        public string ReadAllText(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            return ReadAllText(filePath, Encoding.UTF8);
+        }
+
+        public string ReadAllText(string filePath, Encoding encoding)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            if (encoding is null)
+            {
+                throw new ArgumentNullException(nameof(encoding));
+            }
+
+            AssertAllowed(filePath);
+
+            if (HasTransaction(out var tx))
+            {
+                return tx.ReadAllText(filePath, encoding);
+            }
+
+            return File.ReadAllText(filePath, encoding);
+
+        }
+
+        public void WriteAllText(string filePath, string contents)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
+            }
+
+            if (contents is null)
+            {
+                throw new ArgumentNullException(nameof(contents));
+            }
+
+            AssertAllowed(filePath);
+
+            if (HasTransaction(out var tx))
+            {
+                tx.WriteAllText(filePath, contents);
+
+                return;
+            }
+
+            File.WriteAllText(filePath, contents);
         }
     }
 }
