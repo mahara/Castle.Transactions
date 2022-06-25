@@ -16,6 +16,7 @@
 
 using System;
 using System.IO;
+using System.Transactions;
 
 using Castle.Services.Transaction.IO;
 
@@ -75,7 +76,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void TransactionResourcesAreDisposed()
         {
-            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationMode.Unspecified);
+            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
 
             var resource = new ResourceImpl();
             tx.Enlist(resource);
@@ -105,7 +106,7 @@ namespace Castle.Services.Transaction.Tests
 
             Assert.That(currentTransaction, Is.Null);
 
-            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationMode.Unspecified);
+            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
 
             tx.Begin();
 
@@ -116,7 +117,7 @@ namespace Castle.Services.Transaction.Tests
 
             // invocation.Proceed() in Castle.DynamicProxy.IInterceptor.Intercept(IInvocation).
 
-            var childTx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationMode.Unspecified);
+            var childTx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
 
             currentTransaction = _transactionManager.CurrentTransaction;
 
@@ -156,7 +157,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void BugWhenResourceFailsAndTransactionCommits()
         {
-            _ = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationMode.Unspecified);
+            _ = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
         }
     }
 }
