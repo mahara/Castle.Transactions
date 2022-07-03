@@ -14,9 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
-using System.IO;
-
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
@@ -32,7 +29,7 @@ namespace Castle.Services.Transaction.IO
                                 string specifiedDirectory) :
             base(constrainToSpecifiedDirectory, specifiedDirectory)
         {
-            if (pathMapper == null)
+            if (pathMapper is null)
             {
                 throw new ArgumentNullException(nameof(pathMapper));
             }
