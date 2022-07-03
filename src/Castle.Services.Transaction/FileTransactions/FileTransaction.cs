@@ -14,13 +14,14 @@
 // limitations under the License.
 #endregion
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET
+using System.Runtime.Versioning;
+#endif
+#if NETFRAMEWORK
 using System.Security.Permissions;
+#endif
 using System.Text;
 using System.Transactions;
 
@@ -43,6 +44,9 @@ namespace Castle.Services.Transaction
     ///     REFERENCES:
     ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.runtime.interopservices.safehandle" />
     /// </remarks>
+#if NET
+    [SupportedOSPlatform("windows")]
+#endif
     public sealed class FileTransaction : TransactionBase, IFileTransaction
     {
         private SafeTransactionHandle _transactionHandle;
@@ -91,7 +95,9 @@ namespace Castle.Services.Transaction
             GC.SuppressFinalize(this);
         }
 
+#if NETFRAMEWORK
         [SecurityPermission(SecurityAction.Demand, UnmanagedCode = true)]
+#endif
         private void Dispose(bool disposing)
         {
             if (!disposing)

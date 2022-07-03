@@ -14,10 +14,9 @@
 // limitations under the License.
 #endregion
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
+#if NET
+using System.Runtime.Versioning;
+#endif
 
 using Castle.Services.Transaction.IO;
 
@@ -26,6 +25,10 @@ using NUnit.Framework;
 namespace Castle.Services.Transaction.Tests
 {
     [TestFixture]
+    [Platform("Win")]
+#if NET
+    [SupportedOSPlatform("windows")]
+#endif
     public class FileTransactions_Directory_Tests
     {
         private const string TestFixtureDirectoryName = nameof(FileTransactions_Directory_Tests);
