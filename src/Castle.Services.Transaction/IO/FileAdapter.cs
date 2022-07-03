@@ -14,8 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
-using System.IO;
 using System.Text;
 
 namespace Castle.Services.Transaction.IO
@@ -150,7 +148,7 @@ namespace Castle.Services.Transaction.IO
                 throw new ArgumentException($"'{nameof(toFilePath)}' cannot be null or empty.", nameof(toFilePath));
             }
 
-            if (fromStream == null)
+            if (fromStream is null)
             {
                 throw new ArgumentNullException(nameof(fromStream));
             }
@@ -190,7 +188,7 @@ namespace Castle.Services.Transaction.IO
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
-            if (encoding == null)
+            if (encoding is null)
             {
                 throw new ArgumentNullException(nameof(encoding));
             }
@@ -213,7 +211,7 @@ namespace Castle.Services.Transaction.IO
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
-            if (contents == null)
+            if (contents is null)
             {
                 throw new ArgumentNullException(nameof(contents));
             }

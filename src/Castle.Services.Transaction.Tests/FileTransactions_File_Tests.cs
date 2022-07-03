@@ -291,17 +291,16 @@ namespace Castle.Services.Transaction.Tests
             var filePath = directoryPath.Combine("file");
             File.WriteAllText(filePath, "hello");
 
-            using (var txF = new FileTransaction("file_exists_checks_directory_attribute"))
-            {
-                txF.Begin();
+            using var txF = new FileTransaction("file_exists_checks_directory_attribute");
 
-                IFileAdapter fa = txF;
+            txF.Begin();
 
-                Assert.That(fa.Exists(filePath), Is.True);
-                Assert.That(fa.Exists(directoryPath), Is.False);
+            IFileAdapter fa = txF;
 
-                txF.Rollback();
-            }
+            Assert.That(fa.Exists(filePath), Is.True);
+            Assert.That(fa.Exists(directoryPath), Is.False);
+
+            txF.Rollback();
         }
 
         [Test]
@@ -320,16 +319,15 @@ namespace Castle.Services.Transaction.Tests
             File.WriteAllText(sourceFilePath, "source");
             File.WriteAllText(targetFilePath, "target");
 
-            using (var txF = new FileTransaction("file_move_to_existing_file"))
-            {
-                txF.Begin();
+            using var txF = new FileTransaction("file_move_to_existing_file");
 
-                var ex = Assert.Throws<TransactionException>(() =>
-                    ((IFileAdapter) txF).Move(sourceFilePath, targetFilePath));
+            txF.Begin();
 
-                Assert.That(ex?.Message, Does.Contain($"'{targetFilePath}'"));
-                Assert.That(ex?.InnerException?.HResult, Is.EqualTo(unchecked((int) 0x800700B7))); // ERROR_ALREADY_EXISTS
-            }
+            var ex = Assert.Throws<TransactionException>(
+                () => ((IFileAdapter) txF).Move(sourceFilePath, targetFilePath));
+
+            Assert.That(ex?.Message, Does.Contain($"'{targetFilePath}'"));
+            Assert.That(ex?.InnerException?.HResult, Is.EqualTo(unchecked((int) 0x800700B7))); // ERROR_ALREADY_EXISTS
         }
 
         [Test]
@@ -344,12 +342,12 @@ namespace Castle.Services.Transaction.Tests
 
             var directoryPath = _testFixtureDirectoryPath.CombineAssert("TEMP");
 
-            using (var txF = new FileTransaction("file_write_all_text_for_existing_directory"))
-            {
-                txF.Begin();
+            using var txF = new FileTransaction("file_write_all_text_for_existing_directory");
 
-                Assert.Throws<TransactionException>(() => txF.WriteAllText(directoryPath, "data"));
-            }
+            txF.Begin();
+
+            Assert.Throws<TransactionException>(
+                () => txF.WriteAllText(directoryPath, "data"));
         }
     }
 }
