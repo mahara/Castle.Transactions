@@ -14,7 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -35,8 +34,7 @@ namespace Castle.Services.Transaction.IO
     ///         stripping segments, rather than using <see cref="Path.DirectorySeparatorChars" />.
     ///     </para>
     /// </remarks>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1815:Override equals and operator equals on value types", Justification = "CA1815")]
-    public struct PathInfo
+    public record struct PathInfo
     {
         private const string RegexPattern =
             @"(?<root>
@@ -81,7 +79,7 @@ namespace Castle.Services.Transaction.IO
 
         public static PathInfo Parse(string path)
         {
-            if (path == null)
+            if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
@@ -254,7 +252,7 @@ namespace Castle.Services.Transaction.IO
         /// </summary>
         public string DirectoryAndFile { get; }
 
-        public PathType Type
+        public readonly PathType Type
         {
             get
             {
@@ -290,7 +288,7 @@ namespace Castle.Services.Transaction.IO
         /// <summary>
         ///     Returns whether <see cref="Root" /> is not an empty string.
         /// </summary>
-        public bool IsRooted => Root != string.Empty;
+        public readonly bool IsRooted => Root != string.Empty;
 
         /// <summary>
         ///     Returns whether the current <see cref="PathInfo" /> is a valid parent of the child path info passed as argument.
@@ -302,7 +300,7 @@ namespace Castle.Services.Transaction.IO
         ///     Evaluates parent/child boundaries using both <c>'\\'</c> and <c>'/'</c> with ordinal case-insensitive comparison,
         ///     differing from host-OS <see cref="System.IO.Path" /> rules.
         /// </remarks>
-        public bool IsParentOf(PathInfo child)
+        public readonly bool IsParentOf(PathInfo child)
         {
             if (Root == string.Empty || child.Root == string.Empty)
             {
@@ -370,7 +368,7 @@ namespace Castle.Services.Transaction.IO
         ///         rather than both slash variants on all platforms.
         ///     </para>
         /// </remarks>
-        public string RemoveParameterFromRoot(PathInfo other)
+        public readonly string RemoveParameterFromRoot(PathInfo other)
         {
             if (!string.Equals(Root, other.Root, StringComparison.OrdinalIgnoreCase))
             {
@@ -391,8 +389,7 @@ namespace Castle.Services.Transaction.IO
             var hasSegmentBoundary =
                 normalizedOtherDirectoryAndFile.Length == 0 ||
                 DirectoryAndFile.Length == normalizedOtherDirectoryAndFile.Length ||
-                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] == '\\' ||
-                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] == '/';
+                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] is '\\' or '/';
 
             if (normalizedOtherDirectoryAndFile.Length > 0 &&
                 (!DirectoryAndFile.StartsWith(normalizedOtherDirectoryAndFile, StringComparison.OrdinalIgnoreCase) ||
@@ -406,7 +403,7 @@ namespace Castle.Services.Transaction.IO
                 other.DirectoryAndFile.Length :
                 normalizedOtherDirectoryAndFile.Length;
 
-            return DirectoryAndFile.Substring(sliceStartIndex).TrimStart('\\', '/');
+            return DirectoryAndFile[sliceStartIndex..].TrimStart('\\', '/');
         }
     }
 }
