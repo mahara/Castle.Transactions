@@ -69,7 +69,7 @@ namespace Castle.Services.Transaction.IO
             {
                 foreach (var resource in currentTransaction.GetResources())
                 {
-                    if (!(resource is FileResourceAdapter))
+                    if (resource is not FileResourceAdapter)
                     {
                         continue;
                     }
