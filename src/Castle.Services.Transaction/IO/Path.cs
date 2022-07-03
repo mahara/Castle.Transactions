@@ -17,6 +17,8 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 
+using Castle.Services.Transaction.Utilities;
+
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
@@ -46,7 +48,7 @@ namespace Castle.Services.Transaction.IO
         public static readonly char[] DirectorySeparatorChars = new[] { DirectorySeparatorChar, AltDirectorySeparatorChar };
         public static readonly char[] WhitespaceChars = new[] { ' ' };
 
-        private static readonly List<char> _invalidPathChars = new List<char>(GetInvalidPathChars());
+        private static readonly List<char> _invalidPathChars = new(GetInvalidPathChars());
 
         static Path()
         {
@@ -61,20 +63,20 @@ namespace Castle.Services.Transaction.IO
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
         public static string GetFullPath(string path)
         {
-            if (path == null)
+            if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
 
             if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
             {
-                return System.IO.Path.GetFullPath(@"\\" + path.Substring(8));
+                return System.IO.Path.GetFullPath(@"\\" + path[8..]);
             }
 
             if (path.StartsWith(@"\\?\", StringComparison.Ordinal) ||
                 path.StartsWith(@"\\.\", StringComparison.Ordinal))
             {
-                return System.IO.Path.GetFullPath(path.Substring(4));
+                return System.IO.Path.GetFullPath(path[4..]);
             }
 
             if (path.StartsWith(@"file:///", StringComparison.OrdinalIgnoreCase))
@@ -104,7 +106,7 @@ namespace Castle.Services.Transaction.IO
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
         public static bool IsRooted(string path)
         {
-            if (path == null)
+            if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
@@ -164,7 +166,7 @@ namespace Castle.Services.Transaction.IO
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
         public static string GetPathWithoutRoot(string path)
         {
-            if (path == null)
+            if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
@@ -174,7 +176,7 @@ namespace Castle.Services.Transaction.IO
                 return string.Empty;
             }
 
-            return path.Substring(GetPathRoot(path).Length);
+            return path[GetPathRoot(path).Length..];
         }
 
         /// <summary>
@@ -227,7 +229,7 @@ namespace Castle.Services.Transaction.IO
                 return new string(lastSeparatorChar, 1);
             }
 
-            var result = path.Substring(0, endsWithSlash ? secondLastIndex : lastIndex);
+            var result = path[..(endsWithSlash ? secondLastIndex : lastIndex)];
             return result != string.Empty ? result : new string(lastSeparatorChar, 1);
         }
 
@@ -238,8 +240,8 @@ namespace Castle.Services.Transaction.IO
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
 
-            if (path.EndsWith("\\", StringComparison.Ordinal) ||
-                path.EndsWith("/", StringComparison.Ordinal))
+            if (path.EndsWith('\\', StringComparison.Ordinal) ||
+                path.EndsWith('/', StringComparison.Ordinal))
             {
                 return string.Empty;
             }
@@ -249,7 +251,7 @@ namespace Castle.Services.Transaction.IO
             int separatorCharIndex;
             if ((separatorCharIndex = result.LastIndexOfAny(DirectorySeparatorChars)) >= 0)
             {
-                return result.Substring(separatorCharIndex + 1);
+                return result[(separatorCharIndex + 1)..];
             }
 
             return result;
@@ -263,8 +265,8 @@ namespace Castle.Services.Transaction.IO
             }
 
             var fileName = GetFileName(path);
-            var lastPeriodIndex = fileName.LastIndexOf('.');
-            return lastPeriodIndex >= 0 ? fileName.Substring(0, lastPeriodIndex) : fileName;
+            var lastPeriodIndex = fileName.LastIndexOf('.', StringComparison.Ordinal);
+            return lastPeriodIndex >= 0 ? fileName[..lastPeriodIndex] : fileName;
         }
 
         public static bool HasExtension(string path)
@@ -285,8 +287,8 @@ namespace Castle.Services.Transaction.IO
             }
 
             var fileName = GetFileName(path);
-            var lastPeriodIndex = fileName.LastIndexOf('.');
-            return lastPeriodIndex >= 0 ? fileName.Substring(lastPeriodIndex) : string.Empty;
+            var lastPeriodIndex = fileName.LastIndexOf('.', StringComparison.Ordinal);
+            return lastPeriodIndex >= 0 ? fileName[lastPeriodIndex..] : string.Empty;
         }
 
         /// <summary>
@@ -309,8 +311,8 @@ namespace Castle.Services.Transaction.IO
 
             for (var i = 0; i < pathWithAlternatingChars.Length; i++)
             {
-                if (pathWithAlternatingChars[i] == '\\' ||
-                    pathWithAlternatingChars[i] == '/')
+                if (pathWithAlternatingChars[i] is '\\' or
+                                                   '/')
                 {
                     sb.Append(DirectorySeparatorChar);
                 }

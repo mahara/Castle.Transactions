@@ -14,18 +14,27 @@
 // limitations under the License.
 #endregion
 
-using System;
 using System.Net;
 using System.Text.RegularExpressions;
 
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
-    /// Path data holder.
-    /// Invariant: no fields nor properties are null after constructor.
+    ///     Parses Windows, UNC, device, and relative path components independently of host-OS path rules.
+    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string)" />.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1815:Override equals and operator equals on value types", Justification = "CA1815")]
-    public struct PathInfo
+    /// <remarks>
+    ///     <para>
+    ///         Parses Windows drive, UNC, IPv4, IPv6, device, and relative path syntax using a compiled regular expression,
+    ///         which differs from <see cref="System.IO.Path" />, <see cref="Path" />, and host-OS path rules across
+    ///         .NET Framework and .NET (including non-Windows hosts).
+    ///     </para>
+    ///     <para>
+    ///         Treats both <c>'\\'</c> and <c>'/'</c> as path separators when evaluating parent/child relationships and
+    ///         stripping segments, rather than using <see cref="Path.DirectorySeparatorChars" />.
+    ///     </para>
+    /// </remarks>
+    public record struct PathInfo
     {
         private const string RegexPattern =
             @"(?<root>
@@ -70,7 +79,7 @@ namespace Castle.Services.Transaction.IO
 
         public static PathInfo Parse(string path)
         {
-            if (path == null)
+            if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
@@ -157,14 +166,14 @@ namespace Castle.Services.Transaction.IO
         }
 
         /// <summary>
-        /// Returns part of the string that is in itself uniquely from the currently executing CLR.
-        /// Examples of return values:
-        /// <list>
-        /// <item>\\?\UNC\C:\</item>
-        /// <item>\\?\UNC\servername\</item>
-        /// <item>\\192.168.0.2\</item>
-        /// <item>C:\</item>
-        /// </list>
+        ///     Returns part of the string that is in itself uniquely from the currently executing CLR.
+        ///     Examples of return values:
+        ///     <list>
+        ///         <item>\\?\UNC\C:\</item>
+        ///         <item>\\?\UNC\servername\</item>
+        ///         <item>\\192.168.0.2\</item>
+        ///         <item>C:\</item>
+        ///     </list>
         /// </summary>
         public string Root { get; }
 
@@ -193,7 +202,7 @@ namespace Castle.Services.Transaction.IO
         public string Server { get; }
 
         /// <summary>
-        /// Gets the 0.0.0.0-based IP-address if any.
+        ///     Gets the 0.0.0.0-based IP-address if any.
         /// </summary>
         public string IPv4 { get; }
 
@@ -218,16 +227,16 @@ namespace Castle.Services.Transaction.IO
         public string DeviceName { get; }
 
         /// <summary>
-        /// Gets the device GUID in the form of
-        /// <code>{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}</code>
-        /// i.e. 8-4-4-4-12 hex digits with curly brackets.
+        ///     Gets the device GUID in the form of
+        ///     <code>{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}</code>
+        ///     i.e. 8-4-4-4-12 hex digits with curly brackets.
         /// </summary>
         public string DeviceGuid { get; }
 
         /// <summary>
-        /// Gets a the part of the path that starts when the root ends.
-        /// The root in turn is any UNC-prefix plus device, drive, server or IP-prefix.
-        /// This string may not start with either '\' or '/'.
+        ///     Gets a the part of the path that starts when the root ends.
+        ///     The root in turn is any UNC-prefix plus device, drive, server or IP-prefix.
+        ///     This string may not start with either '\' or '/'.
         /// </summary>
         public string NonRootPath { get; }
 
@@ -236,14 +245,14 @@ namespace Castle.Services.Transaction.IO
         public string RelativeDrive { get; }
 
         /// <summary>
-        /// The only time when this differs from <see cref="NonRootPath" />
-        /// is when a path like this is used:
-        /// <code>C:../parent/a.txt</code>
-        /// Otherwise, for all paths, this property equals <see cref="NonRootPath" />.
+        ///     The only time when this differs from <see cref="NonRootPath" />
+        ///     is when a path like this is used:
+        ///     <code>C:../parent/a.txt</code>
+        ///     Otherwise, for all paths, this property equals <see cref="NonRootPath" />.
         /// </summary>
         public string DirectoryAndFile { get; }
 
-        public PathType Type
+        public readonly PathType Type
         {
             get
             {
@@ -277,17 +286,21 @@ namespace Castle.Services.Transaction.IO
         }
 
         /// <summary>
-        /// Returns whether <see cref="Root" /> is not an empty string.
+        ///     Returns whether <see cref="Root" /> is not an empty string.
         /// </summary>
-        public bool IsRooted => Root != string.Empty;
+        public readonly bool IsRooted => Root != string.Empty;
 
         /// <summary>
-        /// Returns whether the current <see cref="PathInfo" /> is a valid parent of the child path info passed as argument.
+        ///     Returns whether the current <see cref="PathInfo" /> is a valid parent of the child path info passed as argument.
         /// </summary>
         /// <param name="child">The path info to verify.</param>
         /// <returns>Whether it is true that the current path info is a parent of child.</returns>
         /// <exception cref="NotSupportedException">If this instance of path info and child aren't rooted.</exception>
-        public bool IsParentOf(PathInfo child)
+        /// <remarks>
+        ///     Evaluates parent/child boundaries using both <c>'\\'</c> and <c>'/'</c> with ordinal case-insensitive comparison,
+        ///     differing from host-OS <see cref="System.IO.Path" /> rules.
+        /// </remarks>
+        public readonly bool IsParentOf(PathInfo child)
         {
             if (Root == string.Empty || child.Root == string.Empty)
             {
@@ -338,15 +351,24 @@ namespace Castle.Services.Transaction.IO
         }
 
         /// <summary>
-        /// Removes the path info passes as a parameter from the current root.
+        ///     Removes the path info passed as a parameter from the current root.
         /// </summary>
-        /// <param name="other"></param>
-        /// <returns></returns>
+        /// <param name="other">The base <see cref="PathInfo" /> to subtract from this instance.</param>
+        /// <returns>The relative remainder without leading <c>'\\'</c> or <c>'/'</c> characters.</returns>
         /// <remarks>
-        /// Only works for two rooted paths with same root.
-        /// Does NOT cover all edge cases, please verify its intended results yourself.
+        ///     <para>
+        ///         Compares <see cref="Root" /> and directory prefixes case-insensitively and checks segment boundaries
+        ///         using both <c>'\\'</c> and <c>'/'</c>, intentionally differing from <see cref="System.IO.Path" />,
+        ///         <see cref="Path" />, and host-OS path behavior across .NET Framework and .NET.
+        ///     </para>
+        ///     <para>
+        ///         Trims leading <c>'\\'</c> and <c>'/'</c> characters explicitly rather than
+        ///         using <see cref="Path.DirectorySeparatorChars" />,
+        ///         because <see cref="Path.DirectorySeparatorChars" /> follows runtime/OS separator definitions
+        ///         rather than both slash variants on all platforms.
+        ///     </para>
         /// </remarks>
-        public string RemoveParameterFromRoot(PathInfo other)
+        public readonly string RemoveParameterFromRoot(PathInfo other)
         {
             if (!string.Equals(Root, other.Root, StringComparison.OrdinalIgnoreCase))
             {
@@ -367,8 +389,7 @@ namespace Castle.Services.Transaction.IO
             var hasSegmentBoundary =
                 normalizedOtherDirectoryAndFile.Length == 0 ||
                 DirectoryAndFile.Length == normalizedOtherDirectoryAndFile.Length ||
-                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] == '\\' ||
-                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] == '/';
+                DirectoryAndFile[normalizedOtherDirectoryAndFile.Length] is '\\' or '/';
 
             if (normalizedOtherDirectoryAndFile.Length > 0 &&
                 (!DirectoryAndFile.StartsWith(normalizedOtherDirectoryAndFile, StringComparison.OrdinalIgnoreCase) ||
@@ -382,7 +403,7 @@ namespace Castle.Services.Transaction.IO
                 other.DirectoryAndFile.Length :
                 normalizedOtherDirectoryAndFile.Length;
 
-            return DirectoryAndFile.Substring(sliceStartIndex).TrimStart(Path.DirectorySeparatorChars);
+            return DirectoryAndFile[sliceStartIndex..].TrimStart('\\', '/');
         }
     }
 }

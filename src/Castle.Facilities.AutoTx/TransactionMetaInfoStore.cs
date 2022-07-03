@@ -14,8 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
-using System.Collections.Generic;
 using System.Reflection;
 using System.Transactions;
 
@@ -59,7 +57,7 @@ namespace Castle.Facilities.AutoTx
 
         private static void PopulateMetaInfoFrom(TransactionMetaInfo metaInfo, Type implementationType)
         {
-            if (implementationType == null ||
+            if (implementationType is null ||
                 implementationType == typeof(object) ||
                 implementationType == typeof(MarshalByRefObject))
             {
@@ -140,7 +138,12 @@ namespace Castle.Facilities.AutoTx
 
             if (!Enum.TryParse(transactionModeName, true, out TransactionMode transactionMode))
             {
-                var values = (string[]) Enum.GetValues(typeof(TransactionMode));
+                var values = (string[])
+#if NET
+                    Enum.GetValues<TransactionMode>().Select(x => x.ToString());
+#else
+                    Enum.GetValues(typeof(TransactionMode));
+#endif
 
                 throw new FacilityException(
                     $"The configuration for the class '{implementationType.FullName}', method '{method.Name}', " +
@@ -160,7 +163,12 @@ namespace Castle.Facilities.AutoTx
 
             if (!Enum.TryParse(isolationLevelName, true, out IsolationLevel isolationLevel))
             {
-                var values = (string[]) Enum.GetValues(typeof(IsolationLevel));
+                var values = (string[])
+#if NET
+                    Enum.GetValues<IsolationLevel>().Select(x => x.ToString());
+#else
+                    Enum.GetValues(typeof(IsolationLevel));
+#endif
 
                 throw new FacilityException(
                     $"The configuration for the class '{implementationType.FullName}', method '{method.Name}', " +
@@ -171,6 +179,10 @@ namespace Castle.Facilities.AutoTx
             return isolationLevel;
         }
 
+#if NET
+        //[Obsolete("Obsoletions.RemotingApisMessage, DiagnosticId = Obsoletions.RemotingApisDiagId, UrlFormat = Obsoletions.SharedUrlFormat")]
+        [Obsolete("This Remoting API is not supported and throws PlatformNotSupportedException.", DiagnosticId = "SYSLIB0010", UrlFormat = "https://aka.ms/dotnet-warnings/{0}")]
+#endif
         public override object InitializeLifetimeService()
         {
             return null;

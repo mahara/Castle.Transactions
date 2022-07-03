@@ -26,6 +26,9 @@ using System.Text;
 using System.Transactions;
 
 using Castle.Services.Transaction.IO;
+#if NETFRAMEWORK
+using Castle.Services.Transaction.Utilities;
+#endif
 
 using Microsoft.Win32.SafeHandles;
 
@@ -118,7 +121,7 @@ namespace Castle.Services.Transaction
                 Rollback();
             }
 
-            if (_transactionHandle != null && !_transactionHandle.IsInvalid)
+            if (_transactionHandle is not null && !_transactionHandle.IsInvalid)
             {
                 _transactionHandle.Dispose();
             }
@@ -164,7 +167,7 @@ namespace Castle.Services.Transaction
             var currentTransaction = System.Transactions.Transaction.Current;
 
             // We have a ongoing current transaction, join it!
-            if (currentTransaction != null)
+            if (currentTransaction is not null)
             {
                 var kTx = (IKernelTransaction) TransactionInterop.GetDtcTransaction(currentTransaction);
 
@@ -244,8 +247,8 @@ namespace Castle.Services.Transaction
 
             var currentPath = path;
             while (!da.Exists(currentPath) &&
-                   (currentPath.Contains(Path.DirectorySeparatorChar) ||
-                    currentPath.Contains(Path.AltDirectorySeparatorChar)))
+                   (currentPath.Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                    currentPath.Contains(Path.AltDirectorySeparatorChar, StringComparison.Ordinal)))
             {
                 currentPath = Path.GetPathWithoutLastSegment(currentPath);
 
@@ -438,10 +441,9 @@ namespace Castle.Services.Transaction
 
             path = Path.TrimEndingDirectorySeparator(path);
 
-            using (var handle = FindFirstFileTransacted(path, true))
-            {
-                return !handle.IsInvalid;
-            }
+            using var handle = FindFirstFileTransacted(path, true);
+
+            return !handle.IsInvalid;
         }
 
         bool IFileAdapter.Exists(string filePath)
@@ -453,10 +455,9 @@ namespace Castle.Services.Transaction
 
             AssertState(TransactionStatus.Active);
 
-            using (var handle = FindFirstFileTransacted(filePath, false))
-            {
-                return !handle.IsInvalid;
-            }
+            using var handle = FindFirstFileTransacted(filePath, false);
+
+            return !handle.IsInvalid;
         }
 
         string IDirectoryAdapter.GetFullPath(string path)
@@ -525,10 +526,9 @@ namespace Castle.Services.Transaction
 
             AssertState(TransactionStatus.Active);
 
-            using (var reader = new StreamReader(Open(filePath, FileMode.Open, FileAccess.Read, FileShare.Read)))
-            {
-                return reader.ReadToEnd();
-            }
+            using var reader = new StreamReader(Open(filePath, FileMode.Open, FileAccess.Read, FileShare.Read));
+
+            return reader.ReadToEnd();
         }
 
         public string ReadAllText(string filePath, Encoding encoding)
@@ -545,10 +545,9 @@ namespace Castle.Services.Transaction
 
             AssertState(TransactionStatus.Active);
 
-            using (var reader = new StreamReader(Open(filePath, FileMode.Open, FileAccess.Read, FileShare.Read), encoding))
-            {
-                return reader.ReadToEnd();
-            }
+            using var reader = new StreamReader(Open(filePath, FileMode.Open, FileAccess.Read, FileShare.Read), encoding);
+
+            return reader.ReadToEnd();
         }
 
         /// <summary>
@@ -574,13 +573,12 @@ namespace Castle.Services.Transaction
 
             var exists = ((IFileAdapter) this).Exists(filePath);
 
-            using (var writer = new StreamWriter(Open(filePath,
-                                                      exists ? FileMode.Truncate : FileMode.OpenOrCreate,
-                                                      FileAccess.Write,
-                                                      FileShare.None)))
-            {
-                writer.Write(contents);
-            }
+            using var writer = new StreamWriter(Open(filePath,
+                                                     exists ? FileMode.Truncate : FileMode.OpenOrCreate,
+                                                     FileAccess.Write,
+                                                     FileShare.None));
+
+            writer.Write(contents);
         }
 
         #endregion
@@ -753,21 +751,21 @@ namespace Castle.Services.Transaction
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="fileAccess" /> is not a supported value.</exception>
         private static NativeFileAccess TranslateFileAccess(FileAccess fileAccess)
         {
-            switch (fileAccess)
+            return fileAccess switch
             {
-                case FileAccess.Read:
-                    return NativeFileAccess.GenericRead;
+                FileAccess.Read =>
+                NativeFileAccess.GenericRead,
 
-                case FileAccess.Write:
-                    return NativeFileAccess.GenericWrite;
+                FileAccess.Write =>
+                NativeFileAccess.GenericWrite,
 
-                case FileAccess.ReadWrite:
-                    return NativeFileAccess.GenericRead |
-                           NativeFileAccess.GenericWrite;
+                FileAccess.ReadWrite =>
+                NativeFileAccess.GenericRead |
+                NativeFileAccess.GenericWrite,
 
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(fileAccess));
-            }
+                _ =>
+                throw new ArgumentOutOfRangeException(nameof(fileAccess))
+            };
         }
 
         /// <summary>
@@ -834,12 +832,12 @@ namespace Castle.Services.Transaction
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
 
-            if (operationOnFiles == null)
+            if (operationOnFiles is null)
             {
                 throw new ArgumentNullException(nameof(operationOnFiles));
             }
 
-            if (operationOnDirectories == null)
+            if (operationOnDirectories is null)
             {
                 throw new ArgumentNullException(nameof(operationOnDirectories));
             }
@@ -881,7 +879,7 @@ namespace Castle.Services.Transaction
 
                     if ((findData.dwFileAttributes & (uint) FileAttributes.Directory) != 0)
                     {
-                        if (fileName != "." && fileName != "..")
+                        if (fileName is not "." and not "..")
                         {
                             if (!RecurseFiles(subPath, operationOnFiles, operationOnDirectories))
                             {
