@@ -14,8 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
-
 using Castle.Services.Transaction.IO;
 
 using NUnit.Framework;
@@ -37,6 +35,21 @@ namespace Castle.Services.Transaction.Tests
 
         [Test]
 #pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
+        [TestCase(@"folder\sub\file.txt", PathType.Relative, "", "", @"folder\sub\file.txt")]
+#pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
+        public void Parse_AndType_ClassifyCrossPlatformPaths(
+            string path,
+            PathType expectedType,
+            string expectedRoot,
+            string expectedIdentifier,
+            string expectedDirectoryAndFile)
+        {
+            AssertPathClassification(path, expectedType, expectedRoot, expectedIdentifier, expectedDirectoryAndFile);
+        }
+
+        [Test]
+        [Platform("Win")]
+#pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
         [TestCase(@"C:\temp\report.txt", PathType.Drive, @"C:\", "C", @"temp\report.txt")]
 #pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
         [TestCase(@"\\server\share\file.txt", PathType.Server, @"\\server\", "server", @"share\file.txt")]
@@ -54,6 +67,7 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+        [Platform("Win")]
         public void Parse_DeviceGuidAndRelativeDrive_PopulateExpectedFields()
         {
             var guidPath = @"\\.\{11111111-2222-3333-4444-555555555555}\volume\data.bin";
@@ -71,6 +85,7 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+        [Platform("Win")]
         [TestCase(@"C:\Projects\App", @"C:\Projects\App\src\Program.cs", true)]
         [TestCase(@"c:\projects\app", @"C:\PROJECTS\APP\readme.md", true)]
         [TestCase(@"C:\Projects\App", @"C:\Projects\App", true)]
@@ -86,6 +101,7 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+        [Platform("Win")]
         [TestCase(@"sub\folder", @"C:\Projects\App\file.txt")]
         [TestCase(@"C:\Projects\App", @"sub\folder\file.txt")]
         public void IsParentOf_UnrootedPath_ThrowsNotSupportedException(string firstPath, string secondPath)
@@ -98,6 +114,7 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+        [Platform("Win")]
         [TestCase(@"C:\Projects\App\src\Program.cs", @"C:\Projects\App", @"src\Program.cs")]
         [TestCase(@"C:\Projects\App", @"c:\projects\app", "")]
         public void RemoveParameterFromRoot_ReturnsExpectedRemainder(string currentPath, string otherPath, string expected)
@@ -109,6 +126,7 @@ namespace Castle.Services.Transaction.Tests
         }
 
         [Test]
+        [Platform("Win")]
         [TestCase(@"C:\Projects\App\file.txt", @"D:\Projects\App")]
         [TestCase(@"C:\Projects\App", @"C:\Projects\App\sub\file.txt")]
         [TestCase(@"C:\Projects\App2\file.txt", @"C:\Projects\App")]
