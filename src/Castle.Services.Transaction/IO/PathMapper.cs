@@ -14,8 +14,6 @@
 // limitations under the License.
 #endregion
 
-using System;
-
 namespace Castle.Services.Transaction.IO
 {
     /// <summary>
@@ -79,9 +77,9 @@ namespace Castle.Services.Transaction.IO
                 path = path.Substring(1);
             }
 
-            return path == string.Empty ?
-                   AppDomain.CurrentDomain.BaseDirectory :
-                   Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory.Combine(path));
+            return path != string.Empty ?
+                   Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory.Combine(path)) :
+                   AppDomain.CurrentDomain.BaseDirectory;
         }
     }
 }
