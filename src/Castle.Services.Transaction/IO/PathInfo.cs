@@ -74,12 +74,18 @@ namespace Castle.Services.Transaction.IO
                 (?<directory_file>.+)
             )?";
 
+#if NET7_0_OR_GREATER
+#pragma warning disable SYSLIB1045 // Convert to 'GeneratedRegexAttribute'.
+#endif
         private static readonly Regex _regex =
             new(RegexPattern,
                 RegexOptions.Compiled |
                 RegexOptions.IgnoreCase |
                 RegexOptions.IgnorePatternWhitespace |
                 RegexOptions.Multiline);
+#if NET7_0_OR_GREATER
+#pragma warning restore SYSLIB1045 // Convert to 'GeneratedRegexAttribute'.
+#endif
 
         /// <summary>
         ///     Parses <paramref name="path" /> into its structural root, server/device/drive, and non-root components.
