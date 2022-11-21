@@ -25,6 +25,30 @@ namespace Castle.Services.Transaction
     {
         private IActivityManager _activityManager;
 
+        static DefaultTransactionManager()
+        {
+            //
+            //  NOTE:   .NET 7.0 introduces Windows-only distributed transaction support.
+            //          It still does not support cross-platform distributed transactions;
+            //          otherwise, it throws System.PlatformNotSupportedException on non-Windows platforms:
+            //              This platform does not support distributed transactions.
+            //          -   https://github.com/dotnet/runtime/issues/715
+            //              -   https://github.com/dotnet/runtime/pull/72051
+            //          -   https://github.com/dotnet/runtime/issues/71769
+            //          -   https://github.com/dotnet/runtime/issues/80777
+            //
+
+#if NET7_0_OR_GREATER
+            //
+            //  NOTE:   Enabled implicit distributed transactions by default on Windows for .NET 7.0 and later versions, restoring .NET Framework behavior.
+            //
+            if (OperatingSystem.IsWindows())
+            {
+                TransactionManager.ImplicitDistributedTransactions = true;
+            }
+#endif
+        }
+
         /// <summary>
         /// Initializes a new instance of the <see cref="DefaultTransactionManager" /> class.
         /// </summary>
