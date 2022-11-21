@@ -8,6 +8,12 @@
 Improvements:
 - Added support for **`.NET 7.0`**.
 
+### Castle.Services.Transaction
+
+Breaking Changes:
+- Enabled implicit distributed transactions by default on Windows for **`.NET 7.0` and later versions**,
+  restoring .NET Framework behavior.
+
 
 ## 5.3.0 (2022-09-17)
 

@@ -17,7 +17,7 @@
 #if NET
 using System.Runtime.Versioning;
 #endif
-#if NETFRAMEWORK
+#if NET7_0_OR_GREATER || NETFRAMEWORK
 using System.Transactions;
 #endif
 
@@ -207,15 +207,17 @@ namespace Castle.Services.Transaction.Tests
         #region Ambient Transactions
 
         //
-        //  NOTE:   .NET does not support distributed transactions yet.
-        //          It will throw System.PlatformNotSupportedException:
+        //  NOTE:   .NET 7.0 introduces Windows-only distributed transaction support.
+        //          It still does not support cross-platform distributed transactions;
+        //          otherwise, it throws System.PlatformNotSupportedException on non-Windows platforms:
         //              This platform does not support distributed transactions.
         //          -   https://github.com/dotnet/runtime/issues/715
         //              -   https://github.com/dotnet/runtime/pull/72051
         //          -   https://github.com/dotnet/runtime/issues/71769
+        //          -   https://github.com/dotnet/runtime/issues/80777
         //
 
-#if NETFRAMEWORK
+#if NET7_0_OR_GREATER || NETFRAMEWORK
         [Test]
         public void Using_TransactionScope_IsDistributed_AlsoTestingStatusWhenRolledBack()
         {
