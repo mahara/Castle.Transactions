@@ -26,7 +26,7 @@ namespace Castle.Services.Transaction
 #if NETFRAMEWORK
     [SecurityPermission(SecurityAction.LinkDemand, UnmanagedCode = true)]
 #endif
-    internal sealed class SafeFindHandle : SafeHandleZeroOrMinusOneIsInvalid
+    internal sealed partial class SafeFindHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
         internal SafeFindHandle() :
             base(true)
@@ -39,27 +39,19 @@ namespace Castle.Services.Transaction
             SetHandle(preExistingHandle);
         }
 
-        protected override void Dispose(bool disposing)
-        {
-            if (!(IsInvalid || IsClosed))
-            {
-                FindClose(this);
-            }
-
-            base.Dispose(disposing);
-        }
-
         protected override bool ReleaseHandle()
         {
-            if (!(IsInvalid || IsClosed))
-            {
-                return FindClose(this);
-            }
-
-            return IsInvalid || IsClosed;
+            return FindClose(handle);
         }
 
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool FindClose(IntPtr hFindFile);
+#else
         [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool FindClose(SafeHandle hFindFile);
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool FindClose(IntPtr hFindFile);
+#endif
     }
 }
