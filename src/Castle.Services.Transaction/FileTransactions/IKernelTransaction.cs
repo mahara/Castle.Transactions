@@ -18,6 +18,9 @@ using System.Runtime.InteropServices;
 
 namespace Castle.Services.Transaction
 {
+#if NET8_0_OR_GREATER
+#pragma warning disable SYSLIB1096 // Convert to 'GeneratedComInterface'
+#endif
     [ComImport]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     [Guid("79427A2B-F895-40e0-BE79-B57DC82ED231")]
@@ -31,4 +34,7 @@ namespace Castle.Services.Transaction
         /// <param name="handle"></param>
         void GetHandle([Out] out SafeTransactionHandle handle);
     }
+#if NET8_0_OR_GREATER
+#pragma warning restore SYSLIB1096 // Convert to 'GeneratedComInterface'
+#endif
 }
