@@ -30,7 +30,6 @@ using Castle.Services.Transaction.Utilities;
 
 using Microsoft.Win32.SafeHandles;
 
-using FILETIME = System.Runtime.InteropServices.ComTypes.FILETIME;
 using Path = Castle.Services.Transaction.IO.Path;
 
 namespace Castle.Services.Transaction
@@ -48,7 +47,7 @@ namespace Castle.Services.Transaction
 #if NET
     [SupportedOSPlatform("windows")]
 #endif
-    public sealed class FileTransaction : TransactionBase, IFileTransaction
+    public sealed partial class FileTransaction : TransactionBase, IFileTransaction
     {
         private SafeTransactionHandle _transactionHandle;
 
@@ -342,12 +341,12 @@ namespace Castle.Services.Transaction
                 throw new DirectoryNotFoundException($"Path '{path}' could not be found. The source directory needs to exist.");
             }
 
-            if (!MoveFileTransacted(path,
-                                    newPath,
-                                    IntPtr.Zero,
-                                    IntPtr.Zero,
-                                    MoveFileFlags.CopyAllowed,
-                                    _transactionHandle))
+            if (!MoveFileTransactedW(path,
+                                     newPath,
+                                     IntPtr.Zero,
+                                     IntPtr.Zero,
+                                     MoveFileFlags.CopyAllowed,
+                                     _transactionHandle))
             {
                 var errorCode = Marshal.GetLastWin32Error();
                 var baseMessage = $"Failed to move directory from '{path}' to '{newPath}' (Transaction '{Name}'). ";
@@ -379,46 +378,20 @@ namespace Castle.Services.Transaction
 
             AssertState(TransactionStatus.Active);
 
-            // Case 1: The new file path is a directory.
-            if (((IDirectoryAdapter) this).Exists(newFilePath))
-            {
-                var newFilePathResolved = newFilePath.Combine(Path.GetFileName(filePath));
+            var newFilePathResolved =
+                ((IDirectoryAdapter) this).Exists(newFilePath) ?
+                newFilePath.Combine(Path.GetFileName(filePath)) :   // Case 1: The new file path is a directory.
+                newFilePath;                                        // Case 2: It's not a directory, so assume it's a file.
 
-                if (!MoveFileTransacted(filePath,
-                                        newFilePathResolved,
-                                        IntPtr.Zero,
-                                        IntPtr.Zero,
-                                        MoveFileFlags.CopyAllowed,
-                                        _transactionHandle))
-                {
-                    var errorCode = Marshal.GetLastWin32Error();
-                    var baseMessage = $"Failed to move file from '{filePath}' to '{newFilePathResolved}' (Transaction '{Name}'). ";
-
-                    if (errorCode == ERROR_TRANSACTIONAL_CONFLICT)
-                    {
-                        throw new TransactionalConflictException(
-                            baseMessage +
-                            "You will get this error if you are accessing the transacted file from a non-transacted API before the transaction has committed.");
-                    }
-
-                    throw new TransactionException(
-                        baseMessage + "See inner exception for details.",
-                        GetLastException(errorCode));
-                }
-
-                return;
-            }
-
-            // Case 2: It's not a directory, so assume it's a file.
-            if (!MoveFileTransacted(filePath,
-                                    newFilePath,
-                                    IntPtr.Zero,
-                                    IntPtr.Zero,
-                                    MoveFileFlags.CopyAllowed,
-                                    _transactionHandle))
+            if (!MoveFileTransactedW(filePath,
+                                     newFilePathResolved,
+                                     IntPtr.Zero,
+                                     IntPtr.Zero,
+                                     MoveFileFlags.CopyAllowed,
+                                     _transactionHandle))
             {
                 var errorCode = Marshal.GetLastWin32Error();
-                var baseMessage = $"Failed to move file from '{filePath}' to '{newFilePath}' (Transaction '{Name}'). ";
+                var baseMessage = $"Failed to move file from '{filePath}' to '{newFilePathResolved}' (Transaction '{Name}'). ";
 
                 if (errorCode == ERROR_TRANSACTIONAL_CONFLICT)
                 {
@@ -900,7 +873,11 @@ namespace Castle.Services.Transaction
 
                 do
                 {
-                    var fileSystemEntryName = findData.cFileName;
+                    string fileSystemEntryName;
+                    unsafe
+                    {
+                        fileSystemEntryName = findData.GetFileName();
+                    }
 
                     var fileSystemEntryPath = directoryPathWithoutSuffix.EndsWith('\\', StringComparison.Ordinal) ?
                                               $"{directoryPathWithoutSuffix}{fileSystemEntryName}" :
@@ -923,7 +900,7 @@ namespace Castle.Services.Transaction
                             return false;
                         }
                     }
-                } while (hasNextFileSystemEntry = FindNextFile(findHandle, out findData));
+                } while (hasNextFileSystemEntry = FindNextFileW(findHandle, out findData));
 
                 if (!hasNextFileSystemEntry)
                 {
@@ -1018,32 +995,106 @@ namespace Castle.Services.Transaction
             public int bInheritHandle;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FILETIME
+        {
+            public uint dwLowDateTime;
+            public uint dwHighDateTime;
+        }
+
         /// <summary>
-        ///     Contains information about a file or directory found by <c>FindFirstFile</c>,
-        ///     <c>FindFirstFileEx</c>, <c>FindNextFile</c>, or their transacted equivalents.
+        ///     Contains information about a file or directory found by <c>FindFirstFileW</c>,
+        ///     <c>FindFirstFileExW</c>, <c>FindNextFileW</c>, or their transacted equivalents.
         /// </summary>
         /// <remarks>
-        ///     The <see cref="StructLayoutAttribute.CharSet" /> must match the <see cref="CharSet" /> of the corresponding PInvoke signature.
+        ///     Uses UTF-16 (<see cref="CharSet.Unicode" />) to match Win32 <c>WCHAR</c> fixed buffers
+        ///     and Unicode (<c>W</c>) P/Invoke entry points.
         ///
         ///     REFERENCES:
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/minwinbase/ns-minwinbase-win32_find_dataa" />
         /// </remarks>
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-        private readonly struct WIN32_FIND_DATA
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private unsafe struct WIN32_FIND_DATAW
         {
-            public readonly uint dwFileAttributes;
-            public readonly FILETIME ftCreationTime;
-            public readonly FILETIME ftLastAccessTime;
-            public readonly FILETIME ftLastWriteTime;
-            public readonly uint nFileSizeHigh;
-            public readonly uint nFileSizeLow;
-            public readonly uint dwReserved0;
-            public readonly uint dwReserved1;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-            public readonly string cFileName;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)]
-            public readonly string cAlternateFileName;
+            /// <summary>
+            ///     The maximum path length in characters for the <see cref="cFileName" /> buffer.
+            /// </summary>
+            public const int MAX_PATH = 260;
+
+            /// <summary>
+            ///     The file attributes of a file or directory.
+            /// </summary>
+            public uint dwFileAttributes;
+
+            /// <summary>
+            ///     A <see cref="FILETIME" /> structure that specifies when a file or directory was created.
+            /// </summary>
+            public FILETIME ftCreationTime;
+
+            /// <summary>
+            ///     A <see cref="FILETIME" /> structure that specifies when a file or directory was last read from, written to, or executed.
+            /// </summary>
+            public FILETIME ftLastAccessTime;
+
+            /// <summary>
+            ///     A <see cref="FILETIME" /> structure that specifies when a file or directory was last written to, truncated, or overwritten.
+            /// </summary>
+            public FILETIME ftLastWriteTime;
+
+            /// <summary>
+            ///     The high-order <see cref="uint" /> value of the file size, in bytes.
+            /// </summary>
+            public uint nFileSizeHigh;
+
+            /// <summary>
+            ///     The low-order <see cref="uint" /> value of the file size, in bytes.
+            /// </summary>
+            public uint nFileSizeLow;
+
+            /// <summary>
+            ///     Reserved for future use.
+            /// </summary>
+            public uint dwReserved0;
+
+            /// <summary>
+            ///     Reserved for future use.
+            /// </summary>
+            public uint dwReserved1;
+
+            /// <summary>
+            ///     The null-terminated name of the file or directory.
+            /// </summary>
+            public fixed char cFileName[MAX_PATH];
+
+            /// <summary>
+            ///     An alternative (8.3 short) null-terminated name for the file.
+            /// </summary>
+            public fixed char cAlternateFileName[14];
+
+            /// <summary>
+            ///     Reads the null-terminated file or directory name from <see cref="cFileName" />.
+            /// </summary>
+            /// <returns>The file or directory name as a managed <see cref="string" />.</returns>
+            public readonly string GetFileName()
+            {
+                fixed (char* ptr = cFileName)
+                {
+                    return new string(ptr);
+                }
+            }
+
+            /// <summary>
+            ///     Reads the null-terminated 8.3 short name from <see cref="cAlternateFileName" />.
+            /// </summary>
+            /// <returns>The alternate file name as a managed <see cref="string" />, or an empty string if none exists.</returns>
+            public readonly string GetAlternateFileName()
+            {
+                fixed (char* ptr = cAlternateFileName)
+                {
+                    return new string(ptr);
+                }
+            }
         }
 
         [Serializable]
@@ -1251,6 +1302,17 @@ namespace Castle.Services.Transaction
         ///     REFERENCES:
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/ktmw32/nf-ktmw32-createtransaction" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("ktmw32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial IntPtr CreateTransaction(
+            IntPtr lpTransactionAttributes,
+            IntPtr uow,
+            uint createOptions,
+            uint isolationLevel,
+            uint isolationFlags,
+            uint timeout,
+            string description);
+#else
         [DllImport("ktmw32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr CreateTransaction(
             IntPtr lpTransactionAttributes,
@@ -1260,6 +1322,7 @@ namespace Castle.Services.Transaction
             uint isolationFlags,
             uint timeout,
             string description);
+#endif
 
         /// <summary>
         ///     Requests that the specified transaction be committed.
@@ -1285,9 +1348,15 @@ namespace Castle.Services.Transaction
         ///     REFERENCES:
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/ktmw32/nf-ktmw32-committransaction" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("ktmw32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CommitTransaction(SafeTransactionHandle transaction);
+#else
         [DllImport("ktmw32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CommitTransaction(SafeTransactionHandle transaction);
+#endif
 
         /// <summary>
         ///     Requests that the specified transaction be rolled back. This function is synchronous.
@@ -1304,9 +1373,15 @@ namespace Castle.Services.Transaction
         ///     REFERENCES:
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/ktmw32/nf-ktmw32-rollbacktransaction" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("ktmw32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool RollbackTransaction(SafeTransactionHandle transaction);
+#else
         [DllImport("ktmw32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool RollbackTransaction(SafeTransactionHandle transaction);
+#endif
 
         #endregion
 
@@ -1329,7 +1404,7 @@ namespace Castle.Services.Transaction
         /// </param>
         /// <param name="hTransaction">A handle to the transaction.</param>
         /// <returns>
-        ///     If the function succeeds, the return value is the length, in <c>TCHAR</c>s,
+        ///     If the function succeeds, the return value is the length, in <c>WCHAR</c>s (<c>TCHAR</c>s for the macro),
         ///     of the string copied to <paramref name="lpBuffer" />, not including the terminating null character.
         ///     If <paramref name="lpBuffer" /> is too small, the return value is the required buffer size
         ///     including the terminating null character; otherwise, <c>0</c> on failure.
@@ -1363,6 +1438,15 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getfullpathnametransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-getfullpathnametransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "GetFullPathNameTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial int GetFullPathNameTransactedW(
+            string lpFileName,
+            int nBufferLength,
+            [Out] char[] lpBuffer,
+            ref IntPtr lpFilePart,
+            SafeTransactionHandle hTransaction);
+#else
         [DllImport("kernel32.dll", EntryPoint = "GetFullPathNameTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern int GetFullPathNameTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpFileName,
@@ -1370,6 +1454,7 @@ namespace Castle.Services.Transaction
             [Out] char[] lpBuffer,
             [In, Out] ref IntPtr lpFilePart,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         /// <summary>
         ///     Creates a new directory as a transacted operation, with the attributes of a specified template directory.
@@ -1409,6 +1494,15 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createdirectorytransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createdirectorytransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CreateDirectoryTransactedW(
+            string lpTemplateDirectory,
+            string lpNewDirectory,
+            IntPtr lpSecurityAttributes,
+            SafeTransactionHandle hTransaction);
+#else
         [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CreateDirectoryTransactedW(
@@ -1416,6 +1510,7 @@ namespace Castle.Services.Transaction
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpNewDirectory,
             [In] IntPtr lpSecurityAttributes,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         /// <summary>
         ///     Deletes an existing empty directory as a transacted operation.
@@ -1447,11 +1542,19 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-removedirectorytransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-removedirectorytransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "RemoveDirectoryTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool RemoveDirectoryTransactedW(
+            string lpPathName,
+            SafeTransactionHandle hTransaction);
+#else
         [DllImport("kernel32.dll", EntryPoint = "RemoveDirectoryTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool RemoveDirectoryTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpPathName,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         #endregion
 
@@ -1468,11 +1571,11 @@ namespace Castle.Services.Transaction
         /// <remarks>
         ///     Obsolete: on Win32, <see cref="FINDEX_SEARCH_OPS.FindExSearchLimitToDirectories" /> is advisory
         ///     rather than strictly enforced on all file systems,
-        ///     and discarding <see cref="WIN32_FIND_DATA" /> prevents distinguishing files from directories.
-        ///     Use <see cref="FindFirstFileTransacted(string, out WIN32_FIND_DATA)" />
-        ///     and inspect <see cref="WIN32_FIND_DATA.dwFileAttributes" /> for <see cref="FileAttributes.Directory" /> instead.
+        ///     and discarding <see cref="WIN32_FIND_DATAW" /> prevents distinguishing files from directories.
+        ///     Use <see cref="FindFirstFileTransacted(string, out WIN32_FIND_DATAW)" />
+        ///     and inspect <see cref="WIN32_FIND_DATAW.dwFileAttributes" /> for <see cref="FileAttributes.Directory" /> instead.
         /// </remarks>
-        [Obsolete("Use FindFirstFileTransacted(string, out WIN32_FIND_DATA) and inspect WIN32_FIND_DATA.dwFileAttributes for FileAttributes.Directory instead.")]
+        [Obsolete("Use FindFirstFileTransacted(string, out WIN32_FIND_DATAW) and inspect WIN32_FIND_DATAW.dwFileAttributes for FileAttributes.Directory instead.")]
         private SafeFindHandle FindFirstFileTransacted(string path, bool directory)
         {
             return FindFirstFileTransactedW(path,
@@ -1489,11 +1592,11 @@ namespace Castle.Services.Transaction
         ///     Begins a transacted search matching <paramref name="lpFileName" /> for files or directories and retrieves metadata for the first match.
         /// </summary>
         /// <param name="lpFileName">The file or directory path, or wildcard pattern, to search for.</param>
-        /// <param name="lpFindFileData">Receives <see cref="WIN32_FIND_DATA" /> for the first matching file system entry.</param>
+        /// <param name="lpFindFileData">Receives <see cref="WIN32_FIND_DATAW" /> for the first matching file system entry.</param>
         /// <returns>A <see cref="SafeFindHandle" /> for the search operation.</returns>
         private SafeFindHandle FindFirstFileTransacted(
             string lpFileName,
-            out WIN32_FIND_DATA lpFindFileData)
+            out WIN32_FIND_DATAW lpFindFileData)
         {
             return FindFirstFileTransactedW(lpFileName,
                                             FINDEX_INFO_LEVELS.FindExInfoStandard,
@@ -1510,7 +1613,7 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="lpFileName">The directory or path, and the file name (which can include wildcard characters).</param>
         /// <param name="fInfoLevelId">The information level of the returned data, specified via <see cref="FINDEX_INFO_LEVELS" />.</param>
-        /// <param name="lpFindFileData">A <see cref="WIN32_FIND_DATA" /> structure that receives information about the found file or directory.</param>
+        /// <param name="lpFindFileData">A <see cref="WIN32_FIND_DATAW" /> structure that receives information about the found file or directory.</param>
         /// <param name="fSearchOp">The type of filtering to perform that is different from wildcard matching.</param>
         /// <param name="lpSearchFilter">
         ///     A pointer to the search criteria if the specified fSearchOp needs structured search information.
@@ -1553,22 +1656,55 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-findfirstfiletransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-findfirstfiletransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "FindFirstFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial IntPtr FindFirstFileTransactedW_Native(
+            string lpFileName,
+            FINDEX_INFO_LEVELS fInfoLevelId,
+            out WIN32_FIND_DATAW lpFindFileData,
+            FINDEX_SEARCH_OPS fSearchOp,
+            IntPtr lpSearchFilter,
+            uint dwAdditionalFlags,
+            SafeTransactionHandle hTransaction);
+
+        private static SafeFindHandle FindFirstFileTransactedW(
+            string lpFileName,
+            FINDEX_INFO_LEVELS fInfoLevelId,
+            out WIN32_FIND_DATAW lpFindFileData,
+            FINDEX_SEARCH_OPS fSearchOp,
+            IntPtr lpSearchFilter,
+            uint dwAdditionalFlags,
+            SafeTransactionHandle hTransaction)
+        {
+            var rawHandle = FindFirstFileTransactedW_Native(
+                lpFileName,
+                fInfoLevelId,
+                out lpFindFileData,
+                fSearchOp,
+                lpSearchFilter,
+                dwAdditionalFlags,
+                hTransaction);
+
+            return new SafeFindHandle(rawHandle, ownsHandle: true);
+        }
+#else
         [DllImport("kernel32.dll", EntryPoint = "FindFirstFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFindHandle FindFirstFileTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpFileName,
             [In] FINDEX_INFO_LEVELS fInfoLevelId,
-            [Out] out WIN32_FIND_DATA lpFindFileData,
+            [Out] out WIN32_FIND_DATAW lpFindFileData,
             [In] FINDEX_SEARCH_OPS fSearchOp,
             [In] IntPtr lpSearchFilter,
             [In] uint dwAdditionalFlags,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         /// <summary>
         ///     Continues a file search started by <c>FindFirstFileTransactedW</c>, <c>FindFirstFileW</c>, or <c>FindFirstFileExW</c>.
         /// </summary>
         /// <param name="hFindFile">The search handle returned by a previous call to <c>FindFirstFileTransactedW</c> or <c>FindFirstFileExW</c>.</param>
         /// <param name="lpFindFileData">
-        ///     A <see cref="WIN32_FIND_DATA" /> structure that receives information about the found file or directory.
+        ///     A <see cref="WIN32_FIND_DATAW" /> structure that receives information about the found file or directory.
         /// </param>
         /// <returns><see langword="true" /> if a matching file or directory is found; otherwise, <see langword="false" />.</returns>
         /// <remarks>
@@ -1588,11 +1724,19 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findnextfilew" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findnextfilea" />
         /// </remarks>
-        [DllImport("kernel32.dll", EntryPoint = "FindNextFile", CharSet = CharSet.Auto, SetLastError = true)]
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "FindNextFileW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool FindNextFile(
+        private static partial bool FindNextFileW(
+            SafeFindHandle hFindFile,
+            out WIN32_FIND_DATAW lpFindFileData);
+#else
+        [DllImport("kernel32.dll", EntryPoint = "FindNextFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool FindNextFileW(
             [In] SafeFindHandle hFindFile,
-            [Out] out WIN32_FIND_DATA lpFindFileData);
+            [Out] out WIN32_FIND_DATAW lpFindFileData);
+#endif
 
         /// <summary>
         ///     Establishes a hard link between an existing file and a new file as a transacted operation.
@@ -1625,13 +1769,23 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createhardlinktransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createhardlinktransacteda" />
         /// </remarks>
-        [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkTransacted", CharSet = CharSet.Unicode, SetLastError = true)]
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "CreateHardLinkTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool CreateHardLinkTransacted(
+        private static partial bool CreateHardLinkTransactedW(
+            string lpFileName,
+            string lpExistingFileName,
+            IntPtr lpSecurityAttributes,
+            SafeTransactionHandle hTransaction);
+#else
+        [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CreateHardLinkTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpFileName,
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpExistingFileName,
             [In] IntPtr lpSecurityAttributes,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         /// <summary>
         ///     Creates or opens a file, directory, or other file system object as a transacted operation.
@@ -1685,6 +1839,47 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createfiletransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createfiletransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "CreateFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial IntPtr CreateFileTransactedW_Native(
+            string lpFileName,
+            NativeFileAccess dwDesiredAccess,
+            NativeFileShare dwShareMode,
+            IntPtr lpSecurityAttributes,
+            NativeFileMode dwCreationDisposition,
+            uint dwFlagsAndAttributes,
+            IntPtr hTemplateFile,
+            SafeTransactionHandle hTransaction,
+            IntPtr pusMiniVersion,
+            IntPtr pExtendedParameter);
+
+        private static SafeFileHandle CreateFileTransactedW(
+            string lpFileName,
+            NativeFileAccess dwDesiredAccess,
+            NativeFileShare dwShareMode,
+            IntPtr lpSecurityAttributes,
+            NativeFileMode dwCreationDisposition,
+            uint dwFlagsAndAttributes,
+            IntPtr hTemplateFile,
+            SafeTransactionHandle hTransaction,
+            IntPtr pusMiniVersion,
+            IntPtr pExtendedParameter)
+        {
+            var rawHandle = CreateFileTransactedW_Native(
+                lpFileName,
+                dwDesiredAccess,
+                dwShareMode,
+                lpSecurityAttributes,
+                dwCreationDisposition,
+                dwFlagsAndAttributes,
+                hTemplateFile,
+                hTransaction,
+                pusMiniVersion,
+                pExtendedParameter);
+
+            return new SafeFileHandle(rawHandle, ownsHandle: true);
+        }
+#else
         [DllImport("kernel32.dll", EntryPoint = "CreateFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern SafeFileHandle CreateFileTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpFileName,
@@ -1697,6 +1892,7 @@ namespace Castle.Services.Transaction
             [In] SafeTransactionHandle hTransaction,
             [In] IntPtr pusMiniVersion,
             [In] IntPtr pExtendedParameter);
+#endif
 
         /// <summary>
         ///     Moves an existing file or directory (including its children) as a transacted operation.
@@ -1737,15 +1933,27 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefiletransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefiletransacteda" />
         /// </remarks>
-        [DllImport("kernel32.dll", EntryPoint = "MoveFileTransacted", CharSet = CharSet.Auto, SetLastError = true)]
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "MoveFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool MoveFileTransacted(
+        private static partial bool MoveFileTransactedW(
+            string lpExistingFileName,
+            string lpNewFileName,
+            IntPtr lpProgressRoutine,
+            IntPtr lpData,
+            MoveFileFlags dwFlags,
+            SafeTransactionHandle hTransaction);
+#else
+        [DllImport("kernel32.dll", EntryPoint = "MoveFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool MoveFileTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpExistingFileName,
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpNewFileName,
             [In] IntPtr lpProgressRoutine,
             [In] IntPtr lpData,
             [In] MoveFileFlags dwFlags,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         /// <summary>
         ///     Deletes an existing file as a transacted operation.
@@ -1770,11 +1978,19 @@ namespace Castle.Services.Transaction
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-deletefiletransactedw" />
         ///     -   <see href="https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-deletefiletransacteda" />
         /// </remarks>
+#if NET7_0_OR_GREATER
+        [LibraryImport("kernel32.dll", EntryPoint = "DeleteFileTransactedW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool DeleteFileTransactedW(
+            string lpFileName,
+            SafeTransactionHandle hTransaction);
+#else
         [DllImport("kernel32.dll", EntryPoint = "DeleteFileTransactedW", CharSet = CharSet.Unicode, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DeleteFileTransactedW(
             [In, MarshalAs(UnmanagedType.LPWStr)] string lpFileName,
             [In] SafeTransactionHandle hTransaction);
+#endif
 
         #endregion
 
