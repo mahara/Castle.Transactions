@@ -136,7 +136,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(null)]
 #pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
         [TestCase("")]
-        public void GetExtension_ThrowsForNullOrEmpty_UnlikeSystemIOPath(string path)
+        public void GetExtension_ThrowsForNullOrEmpty_UnlikeSystemIOPath(string? path)
         {
             Assert.Throws<ArgumentException>(
                 () => CastleServicesTransactionIOPath.GetExtension(path));
@@ -197,7 +197,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(null)]
 #pragma warning restore CS3016
         [TestCase("")]
-        public void PathQueryMethods_ThrowOnNullOrEmpty(string path)
+        public void PathQueryMethods_ThrowOnNullOrEmpty(string? path)
         {
             Assert.Throws<ArgumentException>(
                 () => CastleServicesTransactionIOPath.GetFileName(path));

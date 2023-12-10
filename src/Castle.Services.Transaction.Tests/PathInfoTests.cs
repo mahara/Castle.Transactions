@@ -10,7 +10,7 @@ namespace Castle.Services.Transaction.Tests
 #pragma warning disable CS3016 // Arrays as attribute arguments is not CLS-compliant
         [TestCase(null)]
 #pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
-        public void Parse_NullPath_ThrowsArgumentNullException(string path)
+        public void Parse_NullPath_ThrowsArgumentNullException(string? path)
         {
             Assert.Throws<ArgumentNullException>(
                 () => PathInfo.Parse(path));
