@@ -21,7 +21,7 @@ namespace Castle.Services.Transaction.IO
 {
     /// <summary>
     ///     Parses Windows, UNC, device, and relative path components independently of host-OS path rules.
-    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string)" />.
+    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string?)" />.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -66,23 +66,29 @@ namespace Castle.Services.Transaction.IO
  (?<relative_drive>\w{1,3}:)?
  (?<directory_file>.+))?";
 
-        private static readonly Regex _regex;
+        private static readonly Regex _regex =
+            new(RegexPattern,
+                RegexOptions.Compiled |
+                RegexOptions.IgnorePatternWhitespace |
+                RegexOptions.IgnoreCase |
+                RegexOptions.Multiline);
 
-        static PathInfo()
+        /// <summary>
+        ///     Parses <paramref name="path" /> into its structural root, server/device/drive, and non-root components.
+        /// </summary>
+        /// <param name="path">The path string to parse.</param>
+        /// <returns>A parsed <see cref="PathInfo" /> instance with non-null string properties.</returns>
+        /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
+        public static PathInfo Parse(string? path)
         {
-            _regex = new Regex(RegexPattern,
-                               RegexOptions.Compiled |
-                               RegexOptions.IgnorePatternWhitespace |
-                               RegexOptions.IgnoreCase |
-                               RegexOptions.Multiline);
-        }
-
-        public static PathInfo Parse(string path)
-        {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             var matches = _regex.Matches(path);
 
@@ -178,58 +184,81 @@ namespace Castle.Services.Transaction.IO
         public string Root { get; }
 
         /// <summary>
+        ///     Gets the <c>\\?\</c> extended path prefix if present;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string UNCPrefix { get; }
 
         /// <summary>
+        ///     Gets the <c>UNC\</c> segment following <see cref="UNCPrefix" /> if present;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string UNCLiteral { get; }
 
         /// <summary>
+        ///     Gets the matched root option segment (drive, server, device, or leading slash);
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string Options { get; }
 
         /// <summary>
+        ///     Gets the matched drive root segment (such as <c>C:\</c>);
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string Drive { get; }
 
         /// <summary>
+        ///     Gets the drive identifier (such as <c>C</c> in <c>C:\</c>);
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string DriveLetter { get; }
 
         /// <summary>
+        ///     Gets the matched server/host root segment;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string Server { get; }
 
         /// <summary>
-        ///     Gets the 0.0.0.0-based IP-address if any.
+        ///     Gets the 0.0.0.0-based IP-address if any;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string IPv4 { get; }
 
         /// <summary>
+        ///     Gets the bracketed IPv6 host address if any;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string IPv6 { get; }
 
         /// <summary>
+        ///     Gets the non-IP server host name if any;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string ServerName { get; }
 
         /// <summary>
+        ///     Gets the matched device root segment (such as <c>\\.\PhysicalDrive0\</c>);
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string Device { get; }
 
         /// <summary>
+        ///     Gets the <c>\\.\</c> device prefix if present;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string DevicePrefix { get; }
 
         /// <summary>
+        ///     Gets the device name if present;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string DeviceName { get; }
 
         /// <summary>
-        ///     Gets the device GUID in the form of
-        ///     <code>{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}</code>
-        ///     i.e. 8-4-4-4-12 hex digits with curly brackets.
+        ///     Gets the device GUID in the form of <code>{xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}</code>
+        ///     i.e. 8-4-4-4-12 hex digits with curly brackets;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string DeviceGuid { get; }
 
@@ -241,6 +270,8 @@ namespace Castle.Services.Transaction.IO
         public string NonRootPath { get; }
 
         /// <summary>
+        ///     Gets the drive-relative prefix (such as <c>C:</c> in <c>C:../parent/a.txt</c>) if present;
+        ///     otherwise, <see cref="string.Empty" />.
         /// </summary>
         public string RelativeDrive { get; }
 
@@ -252,6 +283,9 @@ namespace Castle.Services.Transaction.IO
         /// </summary>
         public string DirectoryAndFile { get; }
 
+        /// <summary>
+        ///     Gets the classified <see cref="PathType" /> based on which root component was matched.
+        /// </summary>
         public readonly PathType Type
         {
             get
@@ -296,6 +330,7 @@ namespace Castle.Services.Transaction.IO
         /// <param name="child">The path info to verify.</param>
         /// <returns>Whether it is true that the current path info is a parent of child.</returns>
         /// <exception cref="NotSupportedException">If this instance of path info and child aren't rooted.</exception>
+        /// <exception cref="InvalidOperationException">If <see cref="Type" /> evaluates to <see cref="PathType.Relative" /> for a non-empty <see cref="Root" />.</exception>
         /// <remarks>
         ///     Evaluates parent/child boundaries using both <c>'\\'</c> and <c>'/'</c> with ordinal case-insensitive comparison,
         ///     differing from host-OS <see cref="System.IO.Path" /> rules.
@@ -355,6 +390,10 @@ namespace Castle.Services.Transaction.IO
         /// </summary>
         /// <param name="other">The base <see cref="PathInfo" /> to subtract from this instance.</param>
         /// <returns>The relative remainder without leading <c>'\\'</c> or <c>'/'</c> characters.</returns>
+        /// <exception cref="InvalidOperationException">
+        ///     If <see cref="Root" /> does not match <paramref name="other" />, if <paramref name="other" />'s
+        ///     <see cref="DirectoryAndFile" /> is longer than this instance's, or if it is not a valid path-segment prefix.
+        /// </exception>
         /// <remarks>
         ///     <para>
         ///         Compares <see cref="Root" /> and directory prefixes case-insensitively and checks segment boundaries

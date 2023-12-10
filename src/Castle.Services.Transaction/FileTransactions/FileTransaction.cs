@@ -26,9 +26,7 @@ using System.Text;
 using System.Transactions;
 
 using Castle.Services.Transaction.IO;
-#if NETFRAMEWORK
 using Castle.Services.Transaction.Utilities;
-#endif
 
 using Microsoft.Win32.SafeHandles;
 
@@ -51,7 +49,7 @@ namespace Castle.Services.Transaction
 #endif
     public sealed partial class FileTransaction : TransactionBase, IFileTransaction
     {
-        private SafeTransactionHandle _transactionHandle;
+        private SafeTransactionHandle? _transactionHandle;
 
         #region Constructors
 
@@ -67,7 +65,7 @@ namespace Castle.Services.Transaction
         ///     Constructor with transaction name.
         /// </summary>
         /// <param name="name">The name of the transaction.</param>
-        public FileTransaction(string name) :
+        public FileTransaction(string? name) :
             base(name, TransactionMode.Unspecified, IsolationLevel.ReadCommitted)
         {
         }
@@ -138,7 +136,7 @@ namespace Castle.Services.Transaction
         #region ITransaction Members
 
         public override string Name =>
-            !string.IsNullOrEmpty(InnerName) ?
+            !InnerName.IsNullOrEmpty() ?
             InnerName :
             $"{nameof(FileTransaction)} #{GetHashCode()}";
 
@@ -184,7 +182,7 @@ namespace Castle.Services.Transaction
                 _transactionHandle = CreateTransaction($"Transaction '{Name}'");
             }
 
-            if (!_transactionHandle.IsInvalid)
+            if (_transactionHandle is not null && !_transactionHandle.IsInvalid)
             {
                 return;
             }
@@ -197,7 +195,7 @@ namespace Castle.Services.Transaction
 
         protected override void InnerCommit()
         {
-            if (CommitTransaction(_transactionHandle))
+            if (_transactionHandle is not null && CommitTransaction(_transactionHandle))
             {
                 return;
             }
@@ -209,7 +207,7 @@ namespace Castle.Services.Transaction
 
         protected override void InnerRollback()
         {
-            if (!RollbackTransaction(_transactionHandle))
+            if (_transactionHandle is null || !RollbackTransaction(_transactionHandle))
             {
                 throw new TransactionException(
                     "Rollback failed.",
@@ -221,9 +219,9 @@ namespace Castle.Services.Transaction
 
         #region IDirectoryAdapter & IFileAdapter Members
 
-        bool IDirectoryAdapter.Create(string path)
+        bool IDirectoryAdapter.Create(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -271,9 +269,9 @@ namespace Castle.Services.Transaction
             return false;
         }
 
-        FileStream IFileAdapter.Create(string filePath)
+        FileStream IFileAdapter.Create(string? filePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
@@ -283,16 +281,16 @@ namespace Castle.Services.Transaction
             return Open(filePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
         }
 
-        void IDirectoryAdapter.Delete(string path)
+        void IDirectoryAdapter.Delete(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
 
             AssertState(TransactionStatus.Active);
 
-            if (!RemoveDirectoryTransactedW(path, _transactionHandle))
+            if (!RemoveDirectoryTransactedW(path, _transactionHandle!))
             {
                 throw new TransactionException(
                     $"Unable to delete directory: '{path}' (Transaction '{Name}'). " +
@@ -301,16 +299,16 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IFileAdapter.Delete(string filePath)
+        void IFileAdapter.Delete(string? filePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
             AssertState(TransactionStatus.Active);
 
-            if (!DeleteFileTransactedW(filePath, _transactionHandle))
+            if (!DeleteFileTransactedW(filePath, _transactionHandle!))
             {
                 throw new TransactionException(
                     $"Unable to delete file: '{filePath}' (Transaction '{Name}'). " +
@@ -319,14 +317,14 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IDirectoryAdapter.Move(string path, string newPath)
+        void IDirectoryAdapter.Move(string? path, string? newPath)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
 
-            if (string.IsNullOrEmpty(newPath))
+            if (newPath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(newPath)}' cannot be null or empty.", nameof(newPath));
             }
@@ -343,7 +341,7 @@ namespace Castle.Services.Transaction
                                      IntPtr.Zero,
                                      IntPtr.Zero,
                                      MoveFileFlags.CopyAllowed,
-                                     _transactionHandle))
+                                     _transactionHandle!))
             {
                 var errorCode = Marshal.GetLastWin32Error();
                 var baseMessage = $"Failed to move directory from '{path}' to '{newPath}' (Transaction '{Name}'). ";
@@ -361,14 +359,14 @@ namespace Castle.Services.Transaction
             }
         }
 
-        void IFileAdapter.Move(string filePath, string newFilePath)
+        void IFileAdapter.Move(string? filePath, string? newFilePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
-            if (string.IsNullOrEmpty(newFilePath))
+            if (newFilePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(newFilePath)}' cannot be null or empty.", nameof(newFilePath));
             }
@@ -385,7 +383,7 @@ namespace Castle.Services.Transaction
                                      IntPtr.Zero,
                                      IntPtr.Zero,
                                      MoveFileFlags.CopyAllowed,
-                                     _transactionHandle))
+                                     _transactionHandle!))
             {
                 var errorCode = Marshal.GetLastWin32Error();
                 var baseMessage = $"Failed to move file from '{filePath}' to '{newFilePathResolved}' (Transaction '{Name}'). ";
@@ -403,9 +401,9 @@ namespace Castle.Services.Transaction
             }
         }
 
-        bool IDirectoryAdapter.Exists(string path)
+        bool IDirectoryAdapter.Exists(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -419,9 +417,9 @@ namespace Castle.Services.Transaction
             return !handle.IsInvalid;
         }
 
-        bool IFileAdapter.Exists(string filePath)
+        bool IFileAdapter.Exists(string? filePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
@@ -433,9 +431,9 @@ namespace Castle.Services.Transaction
             return !handle.IsInvalid;
         }
 
-        string IDirectoryAdapter.GetFullPath(string path)
+        string IDirectoryAdapter.GetFullPath(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -445,7 +443,7 @@ namespace Castle.Services.Transaction
             return GetFullPathNameTransacted(path);
         }
 
-        string IDirectoryAdapter.MapPath(string path)
+        string IDirectoryAdapter.MapPath(string? path)
         {
             throw new NotSupportedException($"Use the '{nameof(DirectoryAdapter)}.{nameof(DirectoryAdapter.MapPath)}' instead.");
         }
@@ -454,9 +452,9 @@ namespace Castle.Services.Transaction
 
         #region IDirectoryAdapter Members
 
-        bool IDirectoryAdapter.Delete(string path, bool recursively)
+        bool IDirectoryAdapter.Delete(string? path, bool recursively)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -465,16 +463,16 @@ namespace Castle.Services.Transaction
 
             return recursively ?
                    DeleteRecursive(path) :
-                   RemoveDirectoryTransactedW(path, _transactionHandle);
+                   RemoveDirectoryTransactedW(path, _transactionHandle!);
         }
 
         #endregion
 
         #region IFileAdapter Members
 
-        public FileStream Open(string filePath, FileMode fileMode)
+        public FileStream Open(string? filePath, FileMode fileMode)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
@@ -485,14 +483,14 @@ namespace Castle.Services.Transaction
         /// <summary>
         ///     DO NOT USE: Implemented in the file adapter: <see cref="FileAdapter" />.
         /// </summary>
-        int IFileAdapter.WriteStream(string toFilePath, Stream fromStream)
+        int IFileAdapter.WriteStream(string? toFilePath, Stream? fromStream)
         {
             throw new NotSupportedException($"Use the '{nameof(FileAdapter)}.{nameof(FileAdapter.WriteStream)}' instead.");
         }
 
-        public string ReadAllText(string filePath)
+        public string ReadAllText(string? filePath)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
@@ -504,17 +502,21 @@ namespace Castle.Services.Transaction
             return reader.ReadToEnd();
         }
 
-        public string ReadAllText(string filePath, Encoding encoding)
+        public string ReadAllText(string? filePath, Encoding? encoding)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(encoding);
+#else
             if (encoding is null)
             {
                 throw new ArgumentNullException(nameof(encoding));
             }
+#endif
 
             AssertState(TransactionStatus.Active);
 
@@ -530,17 +532,21 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="filePath">The path to write to.</param>
         /// <param name="contents">The contents of the file after writing to it.</param>
-        public void WriteAllText(string filePath, string contents)
+        public void WriteAllText(string? filePath, string? contents)
         {
-            if (string.IsNullOrEmpty(filePath))
+            if (filePath.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(filePath)}' cannot be null or empty.", nameof(filePath));
             }
 
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(contents);
+#else
             if (contents is null)
             {
                 throw new ArgumentNullException(nameof(contents));
             }
+#endif
 
             AssertState(TransactionStatus.Active);
 
@@ -583,7 +589,7 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="directoryOrFilePath">The relative or partial file or directory path.</param>
         /// <returns>The resolved full path string.</returns>
-        /// <exception cref="TransactionException">Thrown when <c>GetFullPathNameTransactedW</c> fails.</exception>
+        /// <exception cref="TransactionException">If <c>GetFullPathNameTransactedW</c> fails.</exception>
         /// <remarks>
         ///     Might need to use:
         ///     <code>
@@ -613,7 +619,7 @@ namespace Castle.Services.Transaction
                 buffer.Length,
                 buffer,
                 ref pointer, // Here we can check if it's a file or not.
-                _transactionHandle);
+                _transactionHandle!);
 
             if (handle == 0) // Failure.
             {
@@ -649,12 +655,12 @@ namespace Castle.Services.Transaction
         /// <param name="templatePath">The path of a template directory, or <see langword="null" />.</param>
         /// <param name="directoryPath">The path of the directory to create.</param>
         /// <returns><see langword="true" /> if the directory was created; otherwise, <see langword="false" />.</returns>
-        private bool CreateDirectoryTransacted(string templatePath, string directoryPath)
+        private bool CreateDirectoryTransacted(string? templatePath, string directoryPath)
         {
             return CreateDirectoryTransactedW(templatePath,
                                               directoryPath,
                                               IntPtr.Zero,
-                                              _transactionHandle);
+                                              _transactionHandle!);
         }
 
         /// <summary>
@@ -675,7 +681,7 @@ namespace Castle.Services.Transaction
                                                    TranslateFileMode(fileMode),
                                                    0,
                                                    IntPtr.Zero,
-                                                   _transactionHandle,
+                                                   _transactionHandle!,
                                                    IntPtr.Zero,
                                                    IntPtr.Zero);
 
@@ -721,7 +727,7 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="fileAccess">The managed file access flags to translate.</param>
         /// <returns>The equivalent <see cref="NativeFileAccess" /> flags.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="fileAccess" /> is not a supported value.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">If <paramref name="fileAccess" /> is not a supported value.</exception>
         private static NativeFileAccess TranslateFileAccess(FileAccess fileAccess)
         {
             return fileAccess switch
@@ -756,10 +762,13 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <param name="path">The root directory path to delete recursively.</param>
         /// <returns><see langword="true" /> if the directory tree was deleted; otherwise, <see langword="false" />.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="path" /> is <see langword="null" /> or an empty string ("").</exception>
+        /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
+        /// <exception cref="ArgumentException">If <paramref name="path" /> is an empty string ("").</exception>
+        /// <exception cref="TransactionalConflictException">If a transacted enumeration hits a transactional conflict.</exception>
+        /// <exception cref="TransactionException">If the transaction is not active or a transacted file or directory operation fails.</exception>
         private bool DeleteRecursive(string path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -769,7 +778,7 @@ namespace Castle.Services.Transaction
             return RecurseFiles(path,
                                 filePath =>
                                 {
-                                    if (!DeleteFileTransactedW(filePath, _transactionHandle))
+                                    if (!DeleteFileTransactedW(filePath, _transactionHandle!))
                                     {
                                         ThrowOnDeleteFailure("file", filePath);
                                     }
@@ -778,7 +787,7 @@ namespace Castle.Services.Transaction
                                 },
                                 directoryPath =>
                                 {
-                                    if (!RemoveDirectoryTransactedW(directoryPath, _transactionHandle))
+                                    if (!RemoveDirectoryTransactedW(directoryPath, _transactionHandle!))
                                     {
                                         ThrowOnDeleteFailure("directory", directoryPath);
                                     }
@@ -794,17 +803,26 @@ namespace Castle.Services.Transaction
         /// <param name="operationOnFiles">The transacted operation invoked for each non-directory file path.</param>
         /// <param name="operationOnDirectories">The transacted operation invoked on each directory path after its children are processed.</param>
         /// <returns><see langword="true" /> if all operations succeeded; otherwise, <see langword="false" />.</returns>
-        /// <exception cref="ArgumentException">Thrown when <paramref name="path" /> is <see langword="null" /> or an empty string ("").</exception>
+        /// <exception cref="ArgumentNullException">
+        ///     If <paramref name="path" />, <paramref name="operationOnFiles" />, or <paramref name="operationOnDirectories" /> is <see langword="null" />.
+        /// </exception>
+        /// <exception cref="ArgumentException">If <paramref name="path" /> is an empty string ("").</exception>
+        /// <exception cref="TransactionalConflictException">If <c>FindFirstFileTransacted</c> fails with <c>ERROR_TRANSACTIONAL_CONFLICT</c>.</exception>
+        /// <exception cref="TransactionException">If the transaction is not active or enumerating entries fails with a Win32 error.</exception>
         private bool RecurseFiles(
             string path,
             Func<string, bool> operationOnFiles,
             Func<string, bool> operationOnDirectories)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
 
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(operationOnFiles);
+            ArgumentNullException.ThrowIfNull(operationOnDirectories);
+#else
             if (operationOnFiles is null)
             {
                 throw new ArgumentNullException(nameof(operationOnFiles));
@@ -814,6 +832,7 @@ namespace Castle.Services.Transaction
             {
                 throw new ArgumentNullException(nameof(operationOnDirectories));
             }
+#endif
 
             AssertState(TransactionStatus.Active);
 
@@ -911,7 +930,7 @@ namespace Castle.Services.Transaction
         /// </summary>
         /// <returns>The exception corresponding to <see cref="Marshal.GetLastWin32Error" />.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Exception GetLastException()
+        private static Exception? GetLastException()
         {
             return GetLastException(Marshal.GetLastWin32Error());
         }
@@ -922,7 +941,7 @@ namespace Castle.Services.Transaction
         /// <param name="win32ErrorCode">The Win32 error code.</param>
         /// <returns>The exception corresponding to <paramref name="win32ErrorCode" />.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Exception GetLastException(int win32ErrorCode)
+        private static Exception? GetLastException(int win32ErrorCode)
         {
             return Marshal.GetExceptionForHR(HResultFromWin32(win32ErrorCode));
         }
@@ -1246,7 +1265,7 @@ namespace Castle.Services.Transaction
             uint isolationLevel,
             uint isolationFlags,
             uint timeout,
-            string description);
+            string? description);
 #else
         [DllImport("ktmw32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr CreateTransaction(
@@ -1256,7 +1275,7 @@ namespace Castle.Services.Transaction
             uint isolationLevel,
             uint isolationFlags,
             uint timeout,
-            string description);
+            string? description);
 #endif
 
         /// <summary>
@@ -1376,7 +1395,7 @@ namespace Castle.Services.Transaction
         [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool CreateDirectoryTransactedW(
-            [MarshalAs(UnmanagedType.LPWStr)] string lpTemplateDirectory,
+            [MarshalAs(UnmanagedType.LPWStr)] string? lpTemplateDirectory,
             [MarshalAs(UnmanagedType.LPWStr)] string lpNewDirectory,
             IntPtr lpSecurityAttributes,
             SafeTransactionHandle hTransaction);
@@ -1384,7 +1403,7 @@ namespace Castle.Services.Transaction
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool CreateDirectoryTransactedW(
-            [MarshalAs(UnmanagedType.LPWStr)] string lpTemplateDirectory,
+            [MarshalAs(UnmanagedType.LPWStr)] string? lpTemplateDirectory,
             [MarshalAs(UnmanagedType.LPWStr)] string lpNewDirectory,
             IntPtr lpSecurityAttributes,
             SafeTransactionHandle hTransaction);
@@ -1442,7 +1461,7 @@ namespace Castle.Services.Transaction
                                                         FINDEX_SEARCH_OPS.FindExSearchNameMatch,
                                             IntPtr.Zero,
                                             0,
-                                            _transactionHandle);
+                                            _transactionHandle!);
         }
 
         /// <summary>
@@ -1461,7 +1480,7 @@ namespace Castle.Services.Transaction
                                             FINDEX_SEARCH_OPS.FindExSearchNameMatch,
                                             IntPtr.Zero,
                                             0,
-                                            _transactionHandle);
+                                            _transactionHandle!);
         }
 
         /// <summary>

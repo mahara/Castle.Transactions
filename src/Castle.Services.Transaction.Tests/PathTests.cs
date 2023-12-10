@@ -50,7 +50,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(@"\\server\share\dir\", @"\\?\UNC\server\share\dir")]
         [TestCase(@"\\?\UNC\server\share\dir", @"\\?\UNC\server\share\dir")]
         [TestCase(@"\\?\C:\temp\dir", @"\\?\C:\temp\dir")]
-        public void GetFullPathExtended_HandlesDriveRoot_Paths_AndUncPrefixes(string path, string expected)
+        public void GetFullPathExtended_HandlesDriveRoot_Paths_AndUncPrefixes(string? path, string? expected)
         {
             var actual = CastleServicesTransactionIOPath.GetFullPathExtended(path);
 
@@ -62,7 +62,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase("/a/b/c/", "/a/b")]
         [TestCase("a/", "/")]
         [TestCase("/", "/")]
-        public void GetPathWithoutLastSegment_HandlesSegmentsAndTrailingSlashes(string path, string expected)
+        public void GetPathWithoutLastSegment_HandlesSegmentsAndTrailingSlashes(string? path, string? expected)
         {
             Assert.That(CastleServicesTransactionIOPath.GetPathWithoutLastSegment(path), Is.EqualTo(expected));
         }
@@ -71,7 +71,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase("folder/sub/file.bin")]
         [TestCase("folder/sub/report.txt")]
         [TestCase("folder/sub/")]
-        public void GetFileName_MatchesSystemIOPath_ForCrossPlatformPaths(string path)
+        public void GetFileName_MatchesSystemIOPath_ForCrossPlatformPaths(string? path)
         {
             var expected = SystemIOPath.GetFileName(path);
 
@@ -84,7 +84,7 @@ namespace Castle.Services.Transaction.Tests
         [Platform("Win")]
         [TestCase(@"C:\temp\report.txt")]
         [TestCase(@"C:\temp\folder\")]
-        public void GetFileName_MatchesSystemIOPath_ForWindowsPaths(string path)
+        public void GetFileName_MatchesSystemIOPath_ForWindowsPaths(string? path)
         {
             var expected = SystemIOPath.GetFileName(path);
 
@@ -98,7 +98,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase("folder/sub/report.txt")]
         [TestCase("folder/sub/archive.tar.gz")]
         [TestCase("folder/sub/.gitignore")]
-        public void GetFileNameWithoutExtension_MatchesSystemIOPath_ForCrossPlatformPaths(string path)
+        public void GetFileNameWithoutExtension_MatchesSystemIOPath_ForCrossPlatformPaths(string? path)
         {
             var expected = SystemIOPath.GetFileNameWithoutExtension(path);
 
@@ -112,7 +112,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(@"C:\temp\report.txt")]
         [TestCase(@"C:\temp\archive.tar.gz")]
         [TestCase(@"C:\temp\.gitignore")]
-        public void GetFileNameWithoutExtension_MatchesSystemIOPath_ForWindowsPaths(string path)
+        public void GetFileNameWithoutExtension_MatchesSystemIOPath_ForWindowsPaths(string? path)
         {
             var expected = SystemIOPath.GetFileNameWithoutExtension(path);
 
@@ -126,7 +126,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase("folder/sub/archive.tar.gz", true)]
         [TestCase("folder/sub/README", false)]
         [TestCase("folder/sub/", false)]
-        public void HasExtension_ReturnsExpectedResult_ForCrossPlatformPaths(string path, bool expected)
+        public void HasExtension_ReturnsExpectedResult_ForCrossPlatformPaths(string? path, bool expected)
         {
             Assert.That(CastleServicesTransactionIOPath.HasExtension(path), Is.EqualTo(expected));
         }
@@ -137,7 +137,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(@"C:\temp\archive.tar.gz", true)]
         [TestCase(@"C:\temp\README", false)]
         [TestCase(@"C:\temp\folder\", false)]
-        public void HasExtension_ReturnsExpectedResult_ForWindowsPaths(string path, bool expected)
+        public void HasExtension_ReturnsExpectedResult_ForWindowsPaths(string? path, bool expected)
         {
             Assert.That(CastleServicesTransactionIOPath.HasExtension(path), Is.EqualTo(expected));
         }
@@ -148,7 +148,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase("folder/sub/README")]
         [TestCase("folder/sub/.gitignore")]
         [TestCase("folder/sub/file.bin")]
-        public void GetExtension_MatchesSystemIOPath_ForCrossPlatformPaths(string path)
+        public void GetExtension_MatchesSystemIOPath_ForCrossPlatformPaths(string? path)
         {
             var expected = SystemIOPath.GetExtension(path);
 
@@ -163,7 +163,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(@"C:\temp\archive.tar.gz")]
         [TestCase(@"C:\temp\README")]
         [TestCase(@"C:\temp\.gitignore")]
-        public void GetExtension_MatchesSystemIOPath_ForWindowsPaths(string path)
+        public void GetExtension_MatchesSystemIOPath_ForWindowsPaths(string? path)
         {
             var expected = SystemIOPath.GetExtension(path);
 
@@ -177,7 +177,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(null)]
 #pragma warning restore CS3016 // Arrays as attribute arguments is not CLS-compliant
         [TestCase("")]
-        public void GetExtension_ThrowsForNullOrEmpty_UnlikeSystemIOPath(string path)
+        public void GetExtension_ThrowsForNullOrEmpty_UnlikeSystemIOPath(string? path)
         {
             Assert.Throws<ArgumentException>(
                 () => CastleServicesTransactionIOPath.GetExtension(path));
@@ -186,7 +186,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         [TestCase("a/b\\c", "a/b/c")]
         [TestCase("  a/b/c  ", "a/b/c")]
-        public void NormalizeDirectorySeparatorChars_ReplacesSeparatorsAndTrimsSpaces(string path, string expected)
+        public void NormalizeDirectorySeparatorChars_ReplacesSeparatorsAndTrimsSpaces(string? path, string expected)
         {
             var normalized = CastleServicesTransactionIOPath.NormalizeDirectorySeparatorChars(path);
             var expectedNormalized = expected.Replace('\\', CastleServicesTransactionIOPath.DirectorySeparatorChar)
@@ -254,7 +254,7 @@ namespace Castle.Services.Transaction.Tests
         [TestCase(null)]
 #pragma warning restore CS3016
         [TestCase("")]
-        public void PathQueryMethods_ThrowOnNullOrEmpty(string path)
+        public void PathQueryMethods_ThrowOnNullOrEmpty(string? path)
         {
             Assert.Throws<ArgumentException>(
                 () => CastleServicesTransactionIOPath.GetFileName(path));
