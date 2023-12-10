@@ -38,9 +38,13 @@ namespace Castle.Services.Transaction.Tests
 
         private readonly List<string> _pathsCreated = new();
 
+        private bool _lockTaken;
+
         private string _testFixtureRootDirectoryPath;
         private string _testFixtureDirectoryPath;
         private string _testDirectoryPath;
+
+        private static bool IsTxFSupported => Environment.OSVersion.Version.Major >= 6;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -56,7 +60,7 @@ namespace Castle.Services.Transaction.Tests
         [SetUp]
         public void SetUp()
         {
-            Monitor.Enter(_lock);
+            Monitor.Enter(_lock, ref _lockTaken);
 
             if (Directory.Exists(_testFixtureDirectoryPath))
             {
@@ -69,30 +73,40 @@ namespace Castle.Services.Transaction.Tests
         [TearDown]
         public void TearDown()
         {
-            foreach (var path in _pathsCreated)
+            try
             {
-                if (File.Exists(path))
+                foreach (var path in _pathsCreated)
                 {
-                    File.Delete(path);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                    else if (Directory.Exists(path))
+                    {
+                        Directory.Delete(path, true);
+                    }
                 }
-                else if (Directory.Exists(path))
+
+                if (Directory.Exists(_testFixtureDirectoryPath))
                 {
-                    Directory.Delete(path, true);
+                    Directory.Delete(_testFixtureDirectoryPath, true);
                 }
             }
-
-            if (Directory.Exists(_testFixtureDirectoryPath))
+            finally
             {
-                Directory.Delete(_testFixtureDirectoryPath, true);
-            }
+                if (_lockTaken)
+                {
+                    Monitor.Exit(_lock);
 
-            Monitor.Exit(_lock);
+                    _lockTaken = false;
+                }
+            }
         }
 
         [Test]
         public void NoCommitMeansNoDirectory()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -116,7 +130,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void NonExistentDirectory()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -149,7 +163,7 @@ namespace Castle.Services.Transaction.Tests
         [Description("We are not in a distributed transaction if there is no transaction scope.")]
         public void NotUsingTransactionScopeIsNotDistributedAboveNegated()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -168,17 +182,17 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void ExistingDirectoryWithTrailingBackslash()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
                 return;
             }
 
+            // https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexw
             // https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-findfirstfileexa
-            // http://msdn.microsoft.com/en-us/library/aa364419(VS.85).aspx
             // An attempt to open a search with a trailing backslash always fails.
-            // --> So I need to make it succeed.
+            // →    So I need to make it succeed.
             using var txF = new FileTransaction();
 
             txF.Begin();
@@ -194,7 +208,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CreatingDirectoryInTransactionAndCommittingMeansExistsAfter()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -222,7 +236,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CanCreateAndFindDirectoryWithinTransaction()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -249,7 +263,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CanCreateDirectoryNLengthsDownInNonExistentDirectory()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -277,7 +291,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CanDeleteNonRecursivelyEmptyDirectory()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -302,7 +316,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CanDeleteDirectoryRecursively()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -334,7 +348,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CanNotDeleteNonRecursivelyNonEmptyDirectory()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 

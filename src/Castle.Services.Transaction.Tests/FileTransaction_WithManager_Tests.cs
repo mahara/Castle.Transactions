@@ -43,6 +43,8 @@ namespace Castle.Services.Transaction.Tests
 
         private DefaultTransactionManager _transactionManager;
 
+        private static bool IsTxFSupported => Environment.OSVersion.Version.Major >= 6;
+
         [OneTimeSetUp]
         public void OneTimeSetUp()
         {
@@ -79,7 +81,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void TransactionResourcesAreDisposed()
         {
-            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
+            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified)!;
 
             var resource = new ResourceImpl();
             tx.Enlist(resource);
@@ -98,7 +100,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void NestedFileTransactionCanBeCommitted()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -109,7 +111,7 @@ namespace Castle.Services.Transaction.Tests
 
             Assert.That(currentTransaction, Is.Null);
 
-            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified);
+            var tx = _transactionManager.CreateTransaction(TransactionMode.Requires, IsolationLevel.Unspecified)!;
 
             tx.Begin();
 

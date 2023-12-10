@@ -53,8 +53,12 @@ namespace Castle.Services.Transaction.Tests
 
         private readonly List<string> _pathsCreated = new();
 
+        private bool _lockTaken;
+
         private string _testFixtureRootDirectoryPath;
         private string _testFixtureDirectoryPath;
+
+        private static bool IsTxFSupported => Environment.OSVersion.Version.Major >= 6;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -69,7 +73,7 @@ namespace Castle.Services.Transaction.Tests
         [SetUp]
         public void SetUp()
         {
-            Monitor.Enter(_lock);
+            Monitor.Enter(_lock, ref _lockTaken);
 
             if (Directory.Exists(_testFixtureDirectoryPath))
             {
@@ -82,24 +86,34 @@ namespace Castle.Services.Transaction.Tests
         [TearDown]
         public void TearDown()
         {
-            foreach (var path in _pathsCreated)
+            try
             {
-                if (File.Exists(path))
+                foreach (var path in _pathsCreated)
                 {
-                    File.Delete(path);
+                    if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                    else if (Directory.Exists(path))
+                    {
+                        Directory.Delete(path, true);
+                    }
                 }
-                else if (Directory.Exists(path))
+
+                if (Directory.Exists(_testFixtureDirectoryPath))
                 {
-                    Directory.Delete(path, true);
+                    Directory.Delete(_testFixtureDirectoryPath, true);
                 }
             }
-
-            if (Directory.Exists(_testFixtureDirectoryPath))
+            finally
             {
-                Directory.Delete(_testFixtureDirectoryPath, true);
-            }
+                if (_lockTaken)
+                {
+                    Monitor.Exit(_lock);
 
-            Monitor.Exit(_lock);
+                    _lockTaken = false;
+                }
+            }
         }
 
         #endregion
@@ -117,7 +131,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void CannotCommitAfterSettingRollbackOnly()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -138,7 +152,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void FailingResource_TransactionStillRolledBack()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -205,21 +219,12 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void Using_TransactionScope_IsDistributed_AlsoTestingStatusWhenRolledBack()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
                 return;
             }
-
-            //
-            //  NOTE:   .NET starts to support Windows-only distributed transactions since .NET 7.0.
-            //          Otherwise, it will throw System.PlatformNotSupportedException: This platform does not support distributed transactions.
-            //          -   https://github.com/dotnet/runtime/issues/715
-            //              -   https://github.com/dotnet/runtime/pull/72051
-            //          -   https://github.com/dotnet/runtime/issues/71769
-            //          -   https://github.com/dotnet/runtime/issues/80777
-            //
 
 #if NET7_0_OR_GREATER
             //
@@ -250,7 +255,7 @@ namespace Castle.Services.Transaction.Tests
         [Test]
         public void Using_NormalStates()
         {
-            if (Environment.OSVersion.Version.Major < 6)
+            if (!IsTxFSupported)
             {
                 Assert.Ignore("TxF not supported.");
 
@@ -329,7 +334,7 @@ namespace Castle.Services.Transaction.Tests
                 "when a transacted thread modifies before a non-transacted thread.")]
         public void TwoTransactions_SameName_FirstSleeps()
         {
-            Exception exception = null;
+            Exception? exception = null;
 
             var t1_started = new ManualResetEvent(false);
             var t2_started = new ManualResetEvent(false);
