@@ -14,6 +14,7 @@
 // limitations under the License.
 #endregion
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 #if NET
@@ -24,6 +25,44 @@ namespace Castle.Services.Transaction.Utilities
 {
     public static class StringExtensions
     {
+        /// <summary>
+        ///     Indicates whether this <see cref="string" /> instance is <see langword="null" />, an empty string (""), or consists only of white-space characters.
+        /// </summary>
+        /// <param name="str">The input string.</param>
+        /// <returns>
+        ///     <see langword="true" /> if the input string is <see langword="null" />, an empty string (""), or consists only of white-space characters;
+        ///     otherwise, <see langword="false" />.
+        /// </returns>
+        /// <remarks>
+        ///     REFERENCES:
+        ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.string.isnullorwhitespace" />
+        ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis" />
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsNullOrWhiteSpace([NotNullWhen(false)] this string? str)
+        {
+            return string.IsNullOrWhiteSpace(str);
+        }
+
+        /// <summary>
+        ///     Indicates whether the specified string is <see langword="null" /> or an empty string ("").
+        /// </summary>
+        /// <param name="str">The string to test.</param>
+        /// <returns>
+        ///     <see langword="true" /> if the value parameter is <see langword="null" /> or an empty string ("");
+        ///     otherwise, <see langword="false" />.
+        /// </returns>
+        /// <remarks>
+        ///     REFERENCES:
+        ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.string.isnullorempty" />
+        ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis" />
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsNullOrEmpty([NotNullWhen(false)] this string? str)
+        {
+            return string.IsNullOrEmpty(str);
+        }
+
 #if NETFRAMEWORK
         /// <summary>
         ///     Returns a value indicating whether the specified <see cref="string" /> value occurs within this <see cref="string" /> instance,
@@ -46,7 +85,7 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Contains(
-            this string str,
+            this string? str,
             string value,
             StringComparison comparisonType)
         {
@@ -83,7 +122,7 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Contains(
-            this string str,
+            this string? str,
             char value,
             StringComparison comparisonType)
         {
@@ -115,7 +154,7 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int IndexOf(
-            this string str,
+            this string? str,
             char value,
             StringComparison comparisonType)
         {
@@ -157,14 +196,18 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int LastIndexOf(
-            this string str,
+            this string? str,
             char value,
             StringComparison comparisonType)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(str);
+#else
             if (str is null)
             {
                 throw new ArgumentNullException(nameof(str));
             }
+#endif
 
             return comparisonType switch
             {
@@ -200,7 +243,7 @@ namespace Castle.Services.Transaction.Utilities
         ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.string.startswith" />
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool StartsWith(this string str, char value)
+        public static bool StartsWith(this string? str, char value)
         {
             if (str is null)
             {
@@ -230,14 +273,18 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool StartsWith(
-            this string str,
+            this string? str,
             char value,
             StringComparison comparisonType)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(str);
+#else
             if (str is null)
             {
                 throw new ArgumentNullException(nameof(str));
             }
+#endif
 
 #if NET
             return str.AsSpan().StartsWith(MemoryMarshal.CreateReadOnlySpan(ref value, 1), comparisonType);
@@ -265,7 +312,7 @@ namespace Castle.Services.Transaction.Utilities
         ///     -   <see href="https://learn.microsoft.com/en-us/dotnet/api/system.string.endswith" />
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool EndsWith(this string str, char value)
+        public static bool EndsWith(this string? str, char value)
         {
             if (str is null)
             {
@@ -295,14 +342,18 @@ namespace Castle.Services.Transaction.Utilities
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool EndsWith(
-            this string str,
+            this string? str,
             char value,
             StringComparison comparisonType)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(str);
+#else
             if (str is null)
             {
                 throw new ArgumentNullException(nameof(str));
             }
+#endif
 
 #if NET
             return str.AsSpan().EndsWith(MemoryMarshal.CreateReadOnlySpan(ref value, 1), comparisonType);
