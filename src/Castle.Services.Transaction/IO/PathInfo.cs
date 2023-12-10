@@ -21,7 +21,7 @@ namespace Castle.Services.Transaction.IO
 {
     /// <summary>
     ///     Parses Windows, UNC, device, and relative path components independently of host-OS path rules.
-    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string)" />.
+    ///     Invariant: no public string property is <see langword="null" /> after <see cref="Parse(string?)" />.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -87,12 +87,16 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path string to parse.</param>
         /// <returns>A parsed <see cref="PathInfo" /> instance with non-null string properties.</returns>
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
-        public static PathInfo Parse(string path)
+        public static PathInfo Parse(string? path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             var matches = _regex.Matches(path);
 
