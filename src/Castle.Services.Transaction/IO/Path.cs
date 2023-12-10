@@ -61,12 +61,16 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path or <c>file:///</c> URI to resolve.</param>
         /// <returns>The full path of the given path.</returns>
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
-        public static string GetFullPath(string path)
+        public static string GetFullPath(string? path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             if (path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase))
             {
@@ -98,12 +102,16 @@ namespace Castle.Services.Transaction.IO
         ///     such as <c>C:\</c> (<c>\\?\C:\</c>), trims trailing slashes on non-root paths, and converts UNC paths
         ///     (<c>\\server\share</c>) to <c>\\?\UNC\server\share</c>.
         /// </remarks>
-        public static string GetFullPathExtended(string path)
+        public static string GetFullPathExtended(string? path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             var fullPath = GetFullPath(path);
 
@@ -138,7 +146,7 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path to get the path info from.</param>
         /// <returns>The path info.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static PathInfo GetPathInfo(string path)
+        public static PathInfo GetPathInfo(string? path)
         {
             return PathInfo.Parse(path);
         }
@@ -149,12 +157,16 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">Gets whether the path is rooted or relative.</param>
         /// <returns>Whether the path is rooted or not.</returns>
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
-        public static bool IsRooted(string path)
+        public static bool IsRooted(string? path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             if (path == string.Empty)
             {
@@ -172,9 +184,9 @@ namespace Castle.Services.Transaction.IO
         /// <exception cref="ArgumentException">
         ///     If <paramref name="path" /> is <see langword="null" />, empty, or contains invalid path characters.
         /// </exception>
-        public static string GetPathRoot(string path)
+        public static string GetPathRoot(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -213,12 +225,16 @@ namespace Castle.Services.Transaction.IO
         /// <returns>The path without root, or <see cref="string.Empty" /> if <paramref name="path" /> is empty.</returns>
         /// <exception cref="ArgumentNullException">If <paramref name="path" /> is <see langword="null" />.</exception>
         /// <exception cref="ArgumentException">If <paramref name="path" /> contains invalid path characters.</exception>
-        public static string GetPathWithoutRoot(string path)
+        public static string GetPathWithoutRoot(string? path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             if (path == string.Empty)
             {
@@ -240,9 +256,9 @@ namespace Castle.Services.Transaction.IO
         ///     For a path "/a/b/c" would return "/a/b" or
         ///     for "\\?\C:\directoryA\directory\B\C\d.txt" would return "\\?\C:\directoryA\directory\B\C".
         /// </remarks>
-        public static string GetPathWithoutLastSegment(string path)
+        public static string GetPathWithoutLastSegment(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -291,9 +307,9 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path to extract the file name from.</param>
         /// <returns>The file name portion of <paramref name="path" />, or <see cref="string.Empty" /> if ending in a slash.</returns>
         /// <exception cref="ArgumentException">If <paramref name="path" /> is <see langword="null" /> or empty.</exception>
-        public static string GetFileName(string path)
+        public static string GetFileName(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -321,9 +337,9 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path to inspect.</param>
         /// <returns>The file name without the trailing extension, or <see cref="string.Empty" /> if none.</returns>
         /// <exception cref="ArgumentException">If <paramref name="path" /> is <see langword="null" /> or empty.</exception>
-        public static string GetFileNameWithoutExtension(string path)
+        public static string GetFileNameWithoutExtension(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -339,9 +355,9 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path to inspect.</param>
         /// <returns><see langword="true" /> if a file name extension is present; otherwise, <see langword="false" />.</returns>
         /// <exception cref="ArgumentException">If <paramref name="path" /> is <see langword="null" /> or empty.</exception>
-        public static bool HasExtension(string path)
+        public static bool HasExtension(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -355,9 +371,9 @@ namespace Castle.Services.Transaction.IO
         /// <param name="path">The path to inspect.</param>
         /// <returns>The extension including <c>'.'</c>, or <see cref="string.Empty" /> if none.</returns>
         /// <exception cref="ArgumentException">If <paramref name="path" /> is <see langword="null" /> or empty.</exception>
-        public static string GetExtension(string path)
+        public static string GetExtension(string? path)
         {
-            if (string.IsNullOrEmpty(path))
+            if (path.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(path)}' cannot be null or empty.", nameof(path));
             }
@@ -377,9 +393,9 @@ namespace Castle.Services.Transaction.IO
         ///     replaced with <see cref="DirectorySeparatorChar" />.
         /// </returns>
         /// <exception cref="ArgumentException">If <paramref name="pathWithAlternatingChars" /> is <see langword="null" /> or empty.</exception>
-        public static string NormalizeDirectorySeparatorChars(string pathWithAlternatingChars)
+        public static string NormalizeDirectorySeparatorChars(string? pathWithAlternatingChars)
         {
-            if (string.IsNullOrEmpty(pathWithAlternatingChars))
+            if (pathWithAlternatingChars.IsNullOrEmpty())
             {
                 throw new ArgumentException($"'{nameof(pathWithAlternatingChars)}' cannot be null or empty.", nameof(pathWithAlternatingChars));
             }
@@ -433,10 +449,14 @@ namespace Castle.Services.Transaction.IO
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string TrimEndingDirectorySeparator(string path)
         {
+#if NET8_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(path);
+#else
             if (path is null)
             {
                 throw new ArgumentNullException(nameof(path));
             }
+#endif
 
             return path.TrimEnd(DirectorySeparatorChars);
         }
