@@ -36,7 +36,7 @@ namespace Castle.Services.Transaction.Tests
 
         private static readonly object _lock = new();
 
-        private readonly List<string> _pathsCreated = new();
+        private readonly List<string> _pathsCreated = [];
 
         private bool _lockTaken;
 
