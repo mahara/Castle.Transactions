@@ -34,11 +34,19 @@ namespace Castle.Services.Transaction.Tests
         private const string TestFixtureDirectoryName = nameof(FileTransactions_Directory_Tests);
         private const string TestDirectoryName = "testing";
 
-        private static readonly object _lock = new();
+        private static readonly
+#if NET9_0_OR_GREATER
+            Lock
+#else
+            object
+#endif
+            _lock = new();
 
         private readonly List<string> _pathsCreated = [];
 
+#if !NET9_0_OR_GREATER
         private bool _lockTaken;
+#endif
 
         private string _testFixtureRootDirectoryPath;
         private string _testFixtureDirectoryPath;
@@ -60,7 +68,11 @@ namespace Castle.Services.Transaction.Tests
         [SetUp]
         public void SetUp()
         {
+#if NET9_0_OR_GREATER
+            _lock.Enter();
+#else
             Monitor.Enter(_lock, ref _lockTaken);
+#endif
 
             if (Directory.Exists(_testFixtureDirectoryPath))
             {
@@ -94,12 +106,16 @@ namespace Castle.Services.Transaction.Tests
             }
             finally
             {
+#if NET9_0_OR_GREATER
+                _lock.Exit();
+#else
                 if (_lockTaken)
                 {
                     Monitor.Exit(_lock);
 
                     _lockTaken = false;
                 }
+#endif
             }
         }
 
