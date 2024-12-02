@@ -141,7 +141,7 @@ namespace Castle.Facilities.AutoTx
             {
                 var values = (string[])
 #if NET
-                    Enum.GetValues<TransactionMode>().Select(x => x.ToString());
+                    Enum.GetValues<TransactionMode>().Select(static x => x.ToString());
 #else
                     Enum.GetValues(typeof(TransactionMode));
 #endif
@@ -166,7 +166,7 @@ namespace Castle.Facilities.AutoTx
             {
                 var values = (string[])
 #if NET
-                    Enum.GetValues<IsolationLevel>().Select(x => x.ToString());
+                    Enum.GetValues<IsolationLevel>().Select(static x => x.ToString());
 #else
                     Enum.GetValues(typeof(IsolationLevel));
 #endif
