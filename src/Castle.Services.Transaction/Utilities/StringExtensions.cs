@@ -15,9 +15,11 @@
 #endregion
 
 using System.Diagnostics.CodeAnalysis;
+#if !NET11_0_OR_GREATER
 using System.Globalization;
+#endif
 using System.Runtime.CompilerServices;
-#if NET
+#if !NET11_0_OR_GREATER && !NETFRAMEWORK
 using System.Runtime.InteropServices;
 #endif
 
@@ -188,6 +190,7 @@ namespace Castle.Services.Transaction.Utilities
         }
 #endif
 
+#if !NET11_0_OR_GREATER
         /// <summary>
         ///     Reports the zero-based index of the last occurrence of the specified Unicode character in this <see cref="string" /> instance.
         ///     A parameter specifies the type of search to use for the specified character.
@@ -236,6 +239,7 @@ namespace Castle.Services.Transaction.Utilities
                 _ => throw new ArgumentOutOfRangeException(nameof(comparisonType), comparisonType, null)
             };
         }
+#endif
 
         #endregion
 
@@ -270,6 +274,7 @@ namespace Castle.Services.Transaction.Utilities
         }
 #endif
 
+#if !NET11_0_OR_GREATER
         /// <summary>
         ///     Determines whether the beginning of this <see cref="string" /> instance matches the specified character.
         /// </summary>
@@ -309,6 +314,7 @@ namespace Castle.Services.Transaction.Utilities
             return str.AsSpan().StartsWith(target, comparisonType);
 #endif
         }
+#endif
 
 #if NETFRAMEWORK
         /// <summary>
@@ -339,6 +345,7 @@ namespace Castle.Services.Transaction.Utilities
         }
 #endif
 
+#if !NET11_0_OR_GREATER
         /// <summary>
         ///     Determines whether the end of this <see cref="string" /> instance matches the specified character.
         /// </summary>
@@ -378,6 +385,7 @@ namespace Castle.Services.Transaction.Utilities
             return str.AsSpan().EndsWith(target, comparisonType);
 #endif
         }
+#endif
 
         #endregion
     }
