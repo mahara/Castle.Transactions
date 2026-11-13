@@ -17,7 +17,9 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 
+#if !NET11_0_OR_GREATER
 using Castle.Services.Transaction.Utilities;
+#endif
 
 namespace Castle.Services.Transaction.IO
 {
